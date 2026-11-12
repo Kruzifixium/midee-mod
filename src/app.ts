@@ -643,7 +643,11 @@ export class App {
       ),
       watch(
         () => this.store.state.volume,
-        (v) => this.synth.setVolume(v),
+        (v) => this.synth.setPlaybackVolume(v),
+      ),
+      watch(
+        () => this.store.state.liveVolume,
+        (v) => this.synth.setLiveVolume(v),
       ),
       // Pedal chip: a mode switch or a new piece changes which holds apply;
       // the player's own pedal fires straight from the bus. Time-driven

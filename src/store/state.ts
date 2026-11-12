@@ -20,6 +20,7 @@ export interface AppStoreState {
   currentTime: number
   duration: number
   volume: number
+  liveVolume: number
   speed: number
   // Playback transpose in semitones, integer, clamped to ±TRANSPOSE_LIMIT.
   // Per-piece, not a preference: every load resets it to 0. Pitches move,
@@ -50,6 +51,7 @@ export function createAppStore() {
     currentTime: 0,
     duration: 0,
     volume: 0.8,
+    liveVolume: 0.8,
     speed: 1,
     transpose: 0,
   })

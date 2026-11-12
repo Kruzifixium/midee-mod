@@ -170,44 +170,44 @@ function makeReverb(opts: ConstructorParameters<typeof Reverb>[0]): Reverb {
   return r
 }
 
-export async function createInstrument(id: InstrumentId): Promise<InstrumentRuntime> {
-  const inst = await buildInstrument(id)
+export async function createInstrument(id: InstrumentId, destination: InputNode = getMasterBus()): Promise<InstrumentRuntime> {
+  const inst = await buildInstrument(id, destination)
   await Promise.allSettled([...pendingReverbs])
   return inst
 }
 
-async function buildInstrument(id: InstrumentId): Promise<InstrumentRuntime> {
+async function buildInstrument(id: InstrumentId, destination: InputNode): Promise<InstrumentRuntime> {
   switch (id) {
     case 'piano':
-      return await createPiano()
+      return await createPiano(destination)
     case 'upright':
-      return await createUpright()
+      return await createUpright(destination)
     case 'digital':
-      return createDigitalPiano()
+      return createDigitalPiano(destination)
     case 'rhodes':
-      return createRhodes()
+      return createRhodes(destination)
     case 'pad':
-      return createPad()
+      return createPad(destination)
     case 'pluck':
-      return createPluck()
+      return createPluck(destination)
     case 'marimba':
-      return createMarimba()
+      return createMarimba(destination)
     case 'bells':
-      return createBells()
+      return createBells(destination)
     case 'strings':
-      return createStrings()
+      return createStrings(destination)
     case 'bass':
-      return createBass()
+      return createBass(destination)
     case 'violin':
-      return await createViolin()
+      return await createViolin(destination)
     case 'flute':
-      return await createFlute()
+      return await createFlute(destination)
     case 'guitar':
-      return await createGuitar()
+      return await createGuitar(destination)
   }
 }
 
-async function createPiano(): Promise<InstrumentRuntime> {
+async function createPiano(destination: InputNode): Promise<InstrumentRuntime> {
   try {
     const { Piano } = await getPianoModule()
     const inst = new Piano({ velocities: 4 })
@@ -216,7 +216,7 @@ async function createPiano(): Promise<InstrumentRuntime> {
     // -6 dB keeps ff playable through the ceiling without flattening the
     // layering that makes it a grand.
     inst.strings.value = -6
-    inst.connect(getMasterBus())
+    inst.connect(destination)
     await inst.load()
     return {
       triggerAttack: (note, time, velocity) => inst.keyDown({ note, velocity, time }),
@@ -230,19 +230,19 @@ async function createPiano(): Promise<InstrumentRuntime> {
     }
   } catch (err) {
     console.warn('Piano samples unavailable, falling back to PolySynth', err)
-    return createTriangleFallback()
+    return createTriangleFallback(destination)
   }
 }
 
-function createTriangleFallback(): InstrumentRuntime {
+function createTriangleFallback(destination: InputNode): InstrumentRuntime {
   const synth = new PolySynth(Synth, {
     oscillator: { type: 'triangle' },
     envelope: { attack: 0.005, decay: 0.08, sustain: 0.55, release: 0.5 },
-  }).connect(getMasterBus())
+  }).connect(destination)
   return wrapPolySynth(synth)
 }
 
-function createRhodes(): InstrumentRuntime {
+function createRhodes(destination: InputNode): InstrumentRuntime {
   const synth = new PolySynth(FMSynth, {
     harmonicity: 3.2,
     modulationIndex: 6,
@@ -253,11 +253,11 @@ function createRhodes(): InstrumentRuntime {
   })
   synth.volume.value = -2
   const chorus = new Chorus(0.8, 2.5, 0.35).start()
-  synth.chain(chorus, getMasterBus())
+  synth.chain(chorus, destination)
   return wrapPolySynth(synth)
 }
 
-function createPad(): InstrumentRuntime {
+function createPad(destination: InputNode): InstrumentRuntime {
   const synth = new PolySynth(Synth, {
     oscillator: { type: 'fatsawtooth', count: 3, spread: 24 },
     envelope: { attack: 0.6, decay: 0.4, sustain: 0.8, release: 1.6 },
@@ -265,11 +265,11 @@ function createPad(): InstrumentRuntime {
   synth.volume.value = -10
   const filter = new Filter({ frequency: 1600, type: 'lowpass', rolloff: -12 })
   const reverb = makeReverb({ decay: 3.5, wet: 0.35 })
-  synth.chain(filter, reverb, getMasterBus())
+  synth.chain(filter, reverb, destination)
   return wrapPolySynth(synth)
 }
 
-function createPluck(): InstrumentRuntime {
+function createPluck(destination: InputNode): InstrumentRuntime {
   const synth = new PolySynth(Synth, {
     oscillator: { type: 'sawtooth' },
     envelope: { attack: 0.002, decay: 0.18, sustain: 0, release: 0.9 },
@@ -277,11 +277,11 @@ function createPluck(): InstrumentRuntime {
   synth.volume.value = -6
   const filter = new Filter({ frequency: 3800, type: 'highpass', rolloff: -12, Q: 0.5 })
   const lowpass = new Filter({ frequency: 6500, type: 'lowpass', rolloff: -24 })
-  synth.chain(filter, lowpass, getMasterBus())
+  synth.chain(filter, lowpass, destination)
   return wrapPolySynth(synth)
 }
 
-function createMarimba(): InstrumentRuntime {
+function createMarimba(destination: InputNode): InstrumentRuntime {
   // Bright FM mallet — high harmonicity for crisp "wood" partials, punchy
   // attack with zero sustain so notes pop and die quickly.
   const synth = new PolySynth(FMSynth, {
@@ -294,11 +294,11 @@ function createMarimba(): InstrumentRuntime {
   })
   synth.volume.value = -5
   const reverb = makeReverb({ decay: 1.2, wet: 0.2 })
-  synth.chain(reverb, getMasterBus())
+  synth.chain(reverb, destination)
   return wrapPolySynth(synth)
 }
 
-function createBells(): InstrumentRuntime {
+function createBells(destination: InputNode): InstrumentRuntime {
   // Near-integer harmonicity offset gives the inharmonic overtone stack that
   // reads as "bell". Long modulation + carrier decay lets each strike ring
   // out through the reverb tail.
@@ -312,11 +312,11 @@ function createBells(): InstrumentRuntime {
   })
   synth.volume.value = -8
   const reverb = makeReverb({ decay: 4.0, wet: 0.4 })
-  synth.chain(reverb, getMasterBus())
+  synth.chain(reverb, destination)
   return wrapPolySynth(synth)
 }
 
-function createStrings(): InstrumentRuntime {
+function createStrings(destination: InputNode): InstrumentRuntime {
   // Slow-attack fat sawtooth ensemble + lowpass + reverb reads as a section
   // of bowed strings. Detune + spread gives the "many players" feel.
   const synth = new PolySynth(Synth, {
@@ -326,11 +326,11 @@ function createStrings(): InstrumentRuntime {
   synth.volume.value = -12
   const filter = new Filter({ frequency: 2400, type: 'lowpass', rolloff: -12 })
   const reverb = makeReverb({ decay: 2.4, wet: 0.32 })
-  synth.chain(filter, reverb, getMasterBus())
+  synth.chain(filter, reverb, destination)
   return wrapPolySynth(synth)
 }
 
-function createBass(): InstrumentRuntime {
+function createBass(destination: InputNode): InstrumentRuntime {
   // Triangle core with a lowpass emphasis — round and pillowy even when
   // played in the middle register. Shorter release keeps fast bass lines tight.
   const synth = new PolySynth(Synth, {
@@ -341,7 +341,7 @@ function createBass(): InstrumentRuntime {
   // hide behind — measured +7 dB over full scale at -4 (headroom bench).
   synth.volume.value = -13
   const filter = new Filter({ frequency: 1200, type: 'lowpass', rolloff: -24, Q: 0.8 })
-  synth.chain(filter, getMasterBus())
+  synth.chain(filter, destination)
   return wrapPolySynth(synth)
 }
 
@@ -424,6 +424,7 @@ async function loadFolderBuffers(spec: SampleSpec): Promise<Map<string, AudioBuf
 
 async function createSampled(
   spec: SampleSpec,
+  destination: InputNode,
   chain?: (sampler: Sampler) => void,
 ): Promise<InstrumentRuntime> {
   const buffers = await loadFolderBuffers(spec)
@@ -442,7 +443,7 @@ async function createSampled(
   })
   if (spec.volumeDb !== undefined) sampler.volume.value = spec.volumeDb
   if (chain) chain(sampler)
-  else sampler.connect(getMasterBus())
+  else sampler.connect(destination)
 
   // Buffers are already decoded and passed by reference, so Sampler has
   // nothing async to wait on — no Tone.loaded() race needed.
@@ -560,50 +561,50 @@ const SAMPLED_SPECS: Partial<Record<InstrumentId, SampleSpec>> = {
   },
 }
 
-async function createViolin(): Promise<InstrumentRuntime> {
+async function createViolin(destination: InputNode): Promise<InstrumentRuntime> {
   try {
-    return await createSampled(SAMPLED_SPECS.violin!, (s) => {
+    return await createSampled(SAMPLED_SPECS.violin!, destination, (s) => {
       const reverb = makeReverb({ decay: 1.8, wet: 0.22 })
-      s.chain(reverb, getMasterBus())
+      s.chain(reverb, destination)
     })
   } catch (err) {
     console.warn('Violin samples unavailable, falling back to synth strings', err)
-    return createStrings()
+    return createStrings(destination)
   }
 }
 
-async function createFlute(): Promise<InstrumentRuntime> {
+async function createFlute(destination: InputNode): Promise<InstrumentRuntime> {
   try {
-    return await createSampled(SAMPLED_SPECS.flute!, (s) => {
+    return await createSampled(SAMPLED_SPECS.flute!, destination, (s) => {
       const reverb = makeReverb({ decay: 1.4, wet: 0.18 })
-      s.chain(reverb, getMasterBus())
+      s.chain(reverb, destination)
     })
   } catch (err) {
     console.warn('Flute samples unavailable, falling back to synth', err)
     // No existing flute-ish synth — a soft triangle with gentle attack is the
     // closest approximation among what we already have.
-    return createTriangleFallback()
+    return createTriangleFallback(destination)
   }
 }
 
-async function createUpright(): Promise<InstrumentRuntime> {
+async function createUpright(destination: InputNode): Promise<InstrumentRuntime> {
   try {
     // Eight well-spaced samples (one per octave plus C8) — Sampler
     // interpolates the semitones between. Piano interpolation sounds clean
     // because timbre doesn't change much within an octave.
-    return await createSampled(SAMPLED_SPECS.upright!, (s) => {
+    return await createSampled(SAMPLED_SPECS.upright!, destination, (s) => {
       // Slight room reverb — the upright sits "in the room" vs the Grand's
       // concert stage, but neither wants heavy ambience.
       const reverb = makeReverb({ decay: 1.4, wet: 0.15 })
-      s.chain(reverb, getMasterBus())
+      s.chain(reverb, destination)
     })
   } catch (err) {
     console.warn('Upright samples unavailable, falling back to Grand', err)
-    return createPiano()
+    return createPiano(destination)
   }
 }
 
-function createDigitalPiano(): InstrumentRuntime {
+function createDigitalPiano(destination: InputNode): InstrumentRuntime {
   // Clean stage-piano voice: a near-unity-harmonicity FM patch gives a subtle
   // bell attack over a mostly sine body — reads as "digital Yamaha-style"
   // rather than acoustic grand. Gentle chorus widens the stereo image.
@@ -623,21 +624,21 @@ function createDigitalPiano(): InstrumentRuntime {
   synth.volume.value = -4
   const chorus = new Chorus(1.1, 2.0, 0.2).start()
   const reverb = makeReverb({ decay: 1.1, wet: 0.14 })
-  synth.chain(chorus, reverb, getMasterBus())
+  synth.chain(chorus, reverb, destination)
   return wrapPolySynth(synth)
 }
 
-async function createGuitar(): Promise<InstrumentRuntime> {
+async function createGuitar(destination: InputNode): Promise<InstrumentRuntime> {
   try {
     // Guitar has a dense sample map (every semitone A2..G#4), so interpolation
     // artefacts are minimal and the plucked attack reads cleanly.
-    return await createSampled(SAMPLED_SPECS.guitar!, (s) => {
+    return await createSampled(SAMPLED_SPECS.guitar!, destination, (s) => {
       const reverb = makeReverb({ decay: 1.2, wet: 0.14 })
-      s.chain(reverb, getMasterBus())
+      s.chain(reverb, destination)
     })
   } catch (err) {
     console.warn('Guitar samples unavailable, falling back to synth pluck', err)
-    return createPluck()
+    return createPluck(destination)
   }
 }
 

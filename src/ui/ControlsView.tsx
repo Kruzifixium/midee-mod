@@ -56,6 +56,7 @@ export interface HudProps {
   onSkipBack: () => void
   onSkipFwd: () => void
   onVolume: (v: number) => void
+  onLiveVolume: (v: number) => void
   onSpeed: (v: number) => void
   onZoom: (v: number) => void
   onMetroToggle: () => void
@@ -76,6 +77,7 @@ export interface HudProps {
   registerDuration: (el: HTMLElement) => void
   registerMetroBeat: (el: HTMLElement) => void
   volume: () => number
+  liveVolume: () => number
   speed: () => number
   speedLabel: () => string
   transpose: () => number
@@ -470,6 +472,19 @@ export function HudView(props: HudProps) {
             style={{ '--pct': `${props.volume() * 100}%` }}
             aria-label={t('hud.aria.volume')}
             onInput={(e) => props.onVolume(parseFloat(e.currentTarget.value))}
+          />
+          <input
+            type="range"
+            id="hud-live-volume"
+            class="mini-slider"
+            min="0"
+            max="1"
+            step="0.02"
+            value={props.liveVolume()}
+            data-tip={"Keyboard · " + Math.round(props.liveVolume() * 100) + "%"}
+            style={{ '--pct': props.liveVolume() * 100 + '%' }}
+            aria-label="Keyboard audio volume"
+            onInput={(e) => props.onLiveVolume(parseFloat(e.currentTarget.value))}
           />
         </div>
 

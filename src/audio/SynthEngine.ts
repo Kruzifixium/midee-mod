@@ -8,7 +8,7 @@ import {
   type InstrumentRuntime,
   midiToNoteName,
 } from './instruments'
-import { setMasterVolume } from './masterBus'
+import { getLiveBus, getPlaybackBus, setLiveVolume, setPlaybackVolume } from './masterBus'
 
 export type { InstrumentId, InstrumentInfo } from './instruments'
 export { INSTRUMENTS } from './instruments'
@@ -24,8 +24,9 @@ interface NoteEvent {
 }
 
 export class SynthEngine implements AudioEngine {
-  private instruments = new Map<InstrumentId, InstrumentRuntime>()
-  private loadingPromises = new Map<InstrumentId, Promise<InstrumentRuntime>>()
+  private playbackInstruments = new Map<InstrumentId, InstrumentRuntime>()
+  private liveInstruments = new Map<InstrumentId, InstrumentRuntime>()
+  private loadingPromises = new Map<string, Promise<InstrumentRuntime>>()
   // Default voice is Upright (1.2 MB of our own samples) instead of the 30 MB
   // Salamander Grand set that @tonejs/piano pulls from an external CDN —
   // 25× lighter first-load, bulletproof against upstream CDN outages, still
@@ -66,7 +67,7 @@ export class SynthEngine implements AudioEngine {
     }
     // A new file's tracks are unrelated to whatever the user muted previously.
     this.disabledTrackIds.clear()
-    this.readyPromise = this.ensureInstrument(this.currentId).then(() => undefined)
+    this.readyPromise = this.ensureInstrument(this.currentId, 'playback').then(() => undefined)
     return this.readyPromise
   }
 
@@ -82,50 +83,54 @@ export class SynthEngine implements AudioEngine {
   // Kick off piano sample download in the background — safe to call at app
   // boot. AudioContext still requires a user gesture before `play()`.
   preloadDefault(): void {
-    void this.ensureInstrument(this.currentId).catch(() => undefined)
+    void this.ensureInstrument(this.currentId, 'playback').catch(() => undefined)
   }
 
   // Switch the active instrument for both scheduled and live playback.
   // Loading is lazy; selecting an unloaded instrument kicks off its init.
   async setInstrument(id: InstrumentId): Promise<void> {
     if (id === this.currentId) return
-    // Release anything currently sounding on the old instrument
-    this.instruments.get(this.currentId)?.releaseAll()
+    // Release anything currently sounding on both source paths.
+    this.playbackInstruments.get(this.currentId)?.releaseAll()
+    this.liveInstruments.get(this.currentId)?.releaseAll()
     this.currentId = id
-    await this.ensureInstrument(id)
+    await this.ensureInstrument(id, 'playback')
   }
 
   get instrument(): InstrumentId {
     return this.currentId
   }
 
-  private ensureInstrument(id: InstrumentId): Promise<InstrumentRuntime> {
-    const cached = this.instruments.get(id)
+  private ensureInstrument(id: InstrumentId, source: 'playback' | 'live'): Promise<InstrumentRuntime> {
+    const instruments = source === 'playback' ? this.playbackInstruments : this.liveInstruments
+    const cached = instruments.get(id)
     if (cached) return Promise.resolve(cached)
-    const existing = this.loadingPromises.get(id)
+    const key = source + ':' + id
+    const existing = this.loadingPromises.get(key)
     if (existing) return existing
 
     // Reflect loading in the signal only when we're loading the *current*
     // instrument — preloads of others happen silently in the background.
-    if (id === this.currentId) this.loadingInstrument.set(id)
+    if (id === this.currentId && source === 'playback') this.loadingInstrument.set(id)
 
     const clearIfCurrent = (): void => {
-      if (this.loadingInstrument.value === id) this.loadingInstrument.set(null)
+      if (this.loadingInstrument.value === id && source === 'playback') this.loadingInstrument.set(null)
     }
-    const promise = createInstrument(id).then(
+    const destination = source === 'playback' ? getPlaybackBus() : getLiveBus()
+    const promise = createInstrument(id, destination).then(
       (inst) => {
-        this.instruments.set(id, inst)
-        this.loadingPromises.delete(id)
+        instruments.set(id, inst)
+        this.loadingPromises.delete(key)
         clearIfCurrent()
         return inst
       },
       (err) => {
-        this.loadingPromises.delete(id)
+        this.loadingPromises.delete(key)
         clearIfCurrent()
         throw err
       },
     )
-    this.loadingPromises.set(id, promise)
+    this.loadingPromises.set(key, promise)
     return promise
   }
 
@@ -199,7 +204,7 @@ export class SynthEngine implements AudioEngine {
       // effect without rebuilding the Part. setInstrument() releases the old
       // voice so overlapping notes from the previous instrument don't linger.
       if (this.disabledTrackIds.has(ev.trackId)) return
-      const inst = this.instruments.get(this.currentId)
+      const inst = this.playbackInstruments.get(this.currentId)
       const speed = this._speed > 0 ? this._speed : 1
       inst?.triggerAttackRelease(ev.note, ev.duration / speed, time, ev.velocity)
     }, partEvents)
@@ -230,7 +235,15 @@ export class SynthEngine implements AudioEngine {
   }
 
   setVolume(v: number): void {
-    setMasterVolume(v)
+    setPlaybackVolume(v)
+  }
+
+  setPlaybackVolume(v: number): void {
+    setPlaybackVolume(v)
+  }
+
+  setLiveVolume(v: number): void {
+    setLiveVolume(v)
   }
 
   setSpeed(s: number): void {
@@ -241,21 +254,24 @@ export class SynthEngine implements AudioEngine {
   // ── Live MIDI keyboard input ───────────────────────────────────────────
 
   primeLiveInput(): void {
-    if (this.liveWarmupStarted) return
-    this.liveWarmupStarted = true
-    void toneStart().catch(() => undefined)
-    void this.ensureInstrument(this.currentId).catch(() => undefined)
+    if (!this.liveWarmupStarted) {
+      this.liveWarmupStarted = true
+      void toneStart().catch(() => undefined)
+    }
+    // Keep this outside the warmup guard: instrument changes must also warm
+    // the new live voice after the first user gesture.
+    void this.ensureInstrument(this.currentId, 'live').catch(() => undefined)
   }
 
   liveNoteOn(pitch: number, velocity: number): void {
     this.primeLiveInput()
-    const inst = this.instruments.get(this.currentId)
+    const inst = this.liveInstruments.get(this.currentId)
     if (!inst) return // still loading — first notes may drop, acceptable tradeoff
     inst.triggerAttack(midiToNoteName(pitch), immediate(), velocity)
   }
 
   liveNoteOff(pitch: number): void {
-    const inst = this.instruments.get(this.currentId)
+    const inst = this.liveInstruments.get(this.currentId)
     if (!inst) return
     inst.triggerRelease(midiToNoteName(pitch), immediate())
   }
@@ -268,13 +284,13 @@ export class SynthEngine implements AudioEngine {
   // so notes land sample-accurately even if the UI thread stalls.
   scheduleNoteOn(pitch: number, velocity: number, ctxTime: number): void {
     this.primeLiveInput()
-    const inst = this.instruments.get(this.currentId)
+    const inst = this.liveInstruments.get(this.currentId)
     if (!inst) return
     inst.triggerAttack(midiToNoteName(pitch), ctxTime, velocity)
   }
 
   scheduleNoteOff(pitch: number, ctxTime: number): void {
-    const inst = this.instruments.get(this.currentId)
+    const inst = this.liveInstruments.get(this.currentId)
     if (!inst) return
     inst.triggerRelease(midiToNoteName(pitch), ctxTime)
   }
@@ -297,13 +313,16 @@ export class SynthEngine implements AudioEngine {
   }
 
   private releaseAllInstruments(): void {
-    for (const inst of this.instruments.values()) inst.releaseAll()
+    for (const inst of this.playbackInstruments.values()) inst.releaseAll()
+    for (const inst of this.liveInstruments.values()) inst.releaseAll()
   }
 
   dispose(): void {
     this.clearScheduled()
     getTransport().stop()
-    for (const inst of this.instruments.values()) inst.dispose()
-    this.instruments.clear()
+    for (const inst of this.playbackInstruments.values()) inst.dispose()
+    for (const inst of this.liveInstruments.values()) inst.dispose()
+    this.playbackInstruments.clear()
+    this.liveInstruments.clear()
   }
 }

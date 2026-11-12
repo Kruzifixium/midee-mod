@@ -24,6 +24,7 @@
 // doesn't pin its nodes.
 
 import { gainToDb, getContext, getDestination, type InputNode, Volume, WaveShaper } from 'tone'
+import { createAudioMixLevels, setAudioMixLevel } from './audioMixLevels'
 
 // Soft-clip ceiling. Identity up to SOFT_CLIP_KNEE (linear, -1.9 dB), then a
 // tanh curve that approaches but never reaches ±1. At most 0.4 dB of rounding
@@ -44,8 +45,10 @@ interface Bus {
 }
 
 const buses = new WeakMap<object, Bus>()
+const sourceBuses = new WeakMap<object, { playback: Bus; live: Bus }>()
 // Last slider value, applied to any bus built later (e.g. the export bus).
 let masterVolume = 1
+const sourceLevels = createAudioMixLevels(0.8, 0.8)
 
 // 'protected' is the shipped chain. 'raw' skips the ceiling so the bench can
 // read unprotected instrument levels; product code never sets it.
@@ -55,6 +58,46 @@ let routing: MasterBusRouting = 'protected'
 function applyRouting(bus: Bus): void {
   bus.volume.disconnect()
   bus.volume.connect(routing === 'protected' ? bus.clipper : getDestination())
+}
+
+function makeBus(initialVolume: number): Bus {
+  const volume = new Volume(gainToDb(initialVolume))
+  const clipper = new WaveShaper(softClip, SOFT_CLIP_RESOLUTION)
+  clipper.oversample = 'none'
+  volume.chain(clipper, getDestination())
+  return { volume, clipper }
+}
+
+function sourceBusFor(ctx: object): { playback: Bus; live: Bus } {
+  let pair = sourceBuses.get(ctx)
+  if (!pair) {
+    pair = {
+      playback: makeBus(sourceLevels.playback),
+      live: makeBus(sourceLevels.live),
+    }
+    sourceBuses.set(ctx, pair)
+  }
+  return pair
+}
+
+/** Output bus for scheduled MIDI / falling-note playback. */
+export function getPlaybackBus(): InputNode {
+  return sourceBusFor(getContext()).playback.volume
+}
+
+/** Output bus for live MIDI / keyboard input. */
+export function getLiveBus(): InputNode {
+  return sourceBusFor(getContext()).live.volume
+}
+
+export function setPlaybackVolume(v: number): void {
+  setAudioMixLevel(sourceLevels, 'playback', v)
+  sourceBusFor(getContext()).playback.volume.volume.value = gainToDb(sourceLevels.playback)
+}
+
+export function setLiveVolume(v: number): void {
+  setAudioMixLevel(sourceLevels, 'live', v)
+  sourceBusFor(getContext()).live.volume.volume.value = gainToDb(sourceLevels.live)
 }
 
 function busFor(ctx: object): Bus {

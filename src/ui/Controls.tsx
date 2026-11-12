@@ -116,6 +116,7 @@ export class Controls {
   private readonly hudClosedSig: () => boolean
   private readonly setOctave: (v: number) => void
   private readonly setVolume: (v: number) => void
+  private readonly setLiveVolume: (v: number) => void
   private readonly setSpeed: (v: number) => void
   private readonly setZoom: (v: number) => void
 
@@ -159,6 +160,7 @@ export class Controls {
     const [hudClosed, setHudClosed] = createSignal(false)
     const [octave, setOctave] = createSignal(4)
     const [volume, setVolumeSig] = createSignal(store.state.volume ?? 0.8)
+    const [liveVolume, setLiveVolumeSig] = createSignal(store.state.liveVolume ?? 0.8)
     const [speed, setSpeedSig] = createSignal(store.state.speed ?? 1)
     const [transpose, setTransposeSig] = createSignal(store.state.transpose ?? 0)
     const [zoom, setZoomSig] = createSignal(ZOOM_DEFAULT)
@@ -188,6 +190,7 @@ export class Controls {
     this.hudClosedSig = hudClosed
     this.setOctave = setOctave
     this.setVolume = setVolumeSig
+    this.setLiveVolume = setLiveVolumeSig
     this.setSpeed = setSpeedSig
     this.setZoom = setZoomSig
 
@@ -281,6 +284,10 @@ export class Controls {
               store.setState('volume', v)
               trackEventSettled('volume_changed', { volume: Math.round(v * 100) / 100 })
             }}
+            onLiveVolume={(v) => {
+              this.setLiveVolume(v)
+              store.setState('liveVolume', v)
+            }}
             onSpeed={(v) => {
               this.setSpeed(v)
               store.setState('speed', v)
@@ -342,6 +349,7 @@ export class Controls {
               this.metroBeatEl = el
             }}
             volume={volume}
+            liveVolume={liveVolume}
             speed={speed}
             speedLabel={() => formatSpeed(speed())}
             transpose={transpose}
