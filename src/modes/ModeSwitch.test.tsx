@@ -53,4 +53,20 @@ describe('ModeSwitch', () => {
     expect(ctx.openFilePicker).not.toHaveBeenCalled()
     expect(ctx.services.renderer.loadMidi).toHaveBeenCalledOnce()
   })
+
+  it('hides ascending live-note trails in Play mode', () => {
+    const { ctx } = renderWithApp(() => <ModeSwitch />)
+    ctx.store.completePlayLoad({
+      name: 'demo.mid',
+      duration: 12,
+      tracks: [],
+    } as never)
+    expect(ctx.services.renderer.setLiveNotesVisible).toHaveBeenCalledWith(false)
+  })
+
+  it('shows ascending live-note trails in Live mode', () => {
+    const { ctx } = renderWithApp(() => <ModeSwitch />)
+    ctx.store.setState({ mode: 'live' })
+    expect(ctx.services.renderer.setLiveNotesVisible).toHaveBeenCalledWith(true)
+  })
 })

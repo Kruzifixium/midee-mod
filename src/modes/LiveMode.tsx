@@ -32,6 +32,9 @@ export function LiveMode() {
     resetInteractionState()
     services.store.enterLive()
     services.renderer.clearMidi()
+    // Live mode is the dedicated surface for ascending trails from the
+    // player's own keyboard/MIDI input.
+    services.renderer.setLiveNotesVisible(true)
     trackPanel.close()
     dropzone.hide()
     keyboardInput.enable()

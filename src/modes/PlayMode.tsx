@@ -40,6 +40,10 @@ export function PlayMode() {
       return
     }
     resetInteractionState()
+    // Play mode owns the falling-note lane. Live keyboard presses still light
+    // the keys and sound through the separate live audio bus, but their
+    // ascending live-note trails belong to Live mode, not file playback.
+    services.renderer.setLiveNotesVisible(false)
     // Dual-fire during the 2-week rename migration window. `play_mode_entered`
     // is the canonical successor; `file_mode_entered` is scheduled for
     // removal after 2026-05-07.
