@@ -52,13 +52,14 @@ test.describe('play-along HUD', () => {
     expect(box!.height).toBeLessThan(240)
   })
 
-  test('the score growing widens the HUD, never the scrubber', async ({ page }) => {
+  test('the score stays in the header without resizing the transport', async ({ page }) => {
     const scrubBefore = await widthOf(page, '#pa-scrubber')
     const hudBefore = await widthOf(page, '.pa-hud')
+    const stats = page.locator('#ts-learn-stats-slot #pa-stats')
+    await expect(stats).toBeVisible()
 
-    // A streak chip appearing is the real-world trigger. Injecting rather than
-    // earning one keeps this deterministic — the claim under test is about
-    // layout, not about scoring.
+    // A new score chip belongs to the header and must not resize the transport
+    // or push the falling-note viewport around.
     await page.evaluate(() => {
       const chip = document.createElement('span')
       chip.className = 'pa-hud__stat'
@@ -67,15 +68,11 @@ test.describe('play-along HUD', () => {
     })
     await page.waitForTimeout(150)
 
-    // The scrubber is a drag target and holds its width exactly...
     expect(await widthOf(page, '#pa-scrubber')).toBeCloseTo(scrubBefore, 0)
-    // ...because the container absorbs the growth instead.
-    expect(await widthOf(page, '.pa-hud')).toBeGreaterThan(hudBefore)
-    // And it must still have room: at the max-width cap there is nowhere left
-    // for growth to go, and the score starts colliding with the duration
-    // readout. The cap is sized against the worst case — every counter at its
-    // 99+ bound — which measures ~854px.
-    expect(await widthOf(page, '.pa-hud')).toBeLessThanOrEqual(880)
+    expect(await widthOf(page, '.pa-hud')).toBeCloseTo(hudBefore, 0)
+    const title = (await page.locator('#ts-context-title').boundingBox())!
+    const score = (await stats.boundingBox())!
+    expect(score.x).toBeGreaterThanOrEqual(title.x + title.width - 1)
   })
 
   test('the streak warming up moves nothing', async ({ page }) => {
@@ -139,14 +136,9 @@ test.describe('play-along HUD', () => {
     await expect(page.locator('#pa-loop-start')).toHaveCount(0)
   })
 
-  // The scrubber is PINNED on desktop so the score cannot squeeze it, but the
-  // HUD is width-capped on small screens and cannot grow — so there the bar has
-  // to give the space back instead. Pinned at both sizes, it simply overflowed
-  // the panel and painted through the score.
-  // Widths chosen from a sweep, not intuition: spot-checking 480/700/1280 all
-  // passed while 780 and 900 were visibly broken. 780 sits in the band where the
-  // HUD is viewport-capped but the pin was still active; 900 is the breakpoint
-  // itself; 420 is where the score takes its own row.
+  // Responsive sweep across tablet and phone widths. The score now lives in
+  // the header; the transport and practice options must remain inside their
+  // single HUD without overlapping as the options wrap.
   for (const width of [420, 480, 700, 780, 900, 940, 1280]) {
     test(`the transport row fits without overlap @ ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 })
@@ -169,20 +161,19 @@ test.describe('play-along HUD', () => {
 
       const hud = (await page.locator('.pa-hud').boundingBox())!
       const scrub = (await page.locator('#pa-scrubber').boundingBox())!
-      const stats = (await page.locator('#pa-stats').boundingBox())!
+      const options = (await page.locator('.pa-hud__options').boundingBox())!
 
-      // Inside the panel.
+      // The transport and options rows stay within the one HUD and never
+      // overlap, including at the widths where the options wrap.
       expect(scrub.x).toBeGreaterThanOrEqual(hud.x - 1)
       expect(scrub.x + scrub.width).toBeLessThanOrEqual(hud.x + hud.width + 1)
-
-      // Not painting through the score. This must be a 2D test: below 440px the
-      // score wraps to its own row, where comparing x-edges alone reports a
-      // huge phantom overlap.
       const overlapX =
-        Math.min(scrub.x + scrub.width, stats.x + stats.width) - Math.max(scrub.x, stats.x)
+        Math.min(scrub.x + scrub.width, options.x + options.width) - Math.max(scrub.x, options.x)
       const overlapY =
-        Math.min(scrub.y + scrub.height, stats.y + stats.height) - Math.max(scrub.y, stats.y)
+        Math.min(scrub.y + scrub.height, options.y + options.height) - Math.max(scrub.y, options.y)
       expect(overlapX > 0 && overlapY > 0).toBe(false)
+      await expect(page.locator('#pa-volume')).toBeVisible()
+      await expect(page.locator('#pa-live-volume')).toBeVisible()
 
       // Still usable as a drag target.
       expect(scrub.width).toBeGreaterThan(40)

@@ -842,7 +842,8 @@ body {
 
 @media (max-width: 679px) {
   .ts-status-main,
-  .ts-bars {
+  .ts-bars,
+  #top-strip .ts-learn-stats-slot {
     display: none;
   }
   .ts-status {
@@ -1536,11 +1537,11 @@ body.coachmark-open #top-strip.strip--dim {
 /* ─── Play-Along HUD ─────────────────────────────────────── */
 
 /* Play-Along HUD. Uses FloatingHud for the outer pill, drag/pin/idle.
-   Overrides width + padding; wraps content in a two-row grid. */
+   Transport and practice controls share one compact desktop bar; options
+   wrap beneath the transport on smaller screens. */
 .float-hud.pa-hud {
-  /* Sizes to content so the score can grow without squeezing the scrubber,
-     which is pinned below. Switches to a definite width under 900px, where the
-     viewport caps the HUD and the bar has to flex instead. */
+  /* Sizes to content on desktop; switches to a definite width under 900px,
+     where the viewport caps the HUD and the bar has to flex instead. */
   width: max-content;
   max-width: min(880px, calc(100vw - 24px));
   height: auto;
@@ -1548,18 +1549,16 @@ body.coachmark-open #top-strip.strip--dim {
   align-items: flex-start;
 }
 
-/* Two-row grid: [transport | meta] on row 1, [options] spanning row 2.
-   `minmax(0, 1fr)` prevents the scrubber from refusing to shrink. */
+/* Small-screen grid: transport first, options second. Desktop collapses
+   both tracks into one row in the breakpoint below. */
 .pa-hud__body {
   display: grid;
-  /* Both tracks size to content; the HUD grows to fit them. A `1fr` transport
-     track instead handed every pixel the score gained straight to the
-     scrubber. */
-  grid-template-columns: auto auto;
+  /* Content-sized transport keeps the scrubber stable while options wrap. */
+  grid-template-columns: auto;
   grid-template-rows: auto auto;
   grid-template-areas:
-    "transport meta"
-    "options   options";
+    "transport"
+    "options";
   align-items: center;
   column-gap: 8px;
   row-gap: 8px;
@@ -1594,6 +1593,72 @@ body.coachmark-open #top-strip.strip--dim {
   justify-content: center;
   padding-top: 6px;
   border-top: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.pa-hud__audio {
+  display: inline-flex;
+  align-items: center;
+  min-inline-size: 0;
+  margin: 0;
+  padding-block: 0;
+  border: 0;
+  gap: 9px;
+  padding-right: 10px;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+.pa-hud__audio-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pa-hud__audio-label {
+  color: var(--text-dim);
+  font: 600 9px / 1 var(--font);
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+.pa-hud__audio-slider {
+  width: 54px;
+  flex-shrink: 0;
+}
+
+@media (min-width: 1121px) {
+  .float-hud.pa-hud {
+    max-width: min(1100px, calc(100vw - 24px));
+    padding: 8px 14px 10px 0;
+    align-items: center;
+  }
+  .pa-hud__body {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto;
+    grid-template-areas: "transport options";
+    column-gap: 12px;
+    row-gap: 0;
+  }
+  .pa-hud__options {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 6px;
+    padding-top: 0;
+    padding-left: 12px;
+    border-top: 0;
+    border-left: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .pa-hud__audio {
+    flex: 0 0 auto;
+    width: max-content;
+    gap: 4px;
+    padding-right: 6px;
+  }
+  .pa-hud .pa-hud__audio-slider {
+    width: 40px;
+  }
+  .pa-hud .pa-hud__options > .pa-hud__seg-label,
+  .pa-hud .pa-hud__segmented > .pa-hud__seg-label {
+    display: none !important;
+  }
 }
 
 .pa-hud__restart {
@@ -2089,16 +2154,14 @@ body.coachmark-open #top-strip.strip--dim {
   border-radius: 6px;
 }
 
-/* Live stats panel — always visible during play. Two tiers:
+/* Practice stats in the Learn header. Two tiers:
      primary (streak + accuracy) — always shown, the headline numbers.
-     breakdown (perfect / good / errors) — hides on narrow viewports.
-   Visual language: muted by default, amber on streak heat, quiet color
-   accents on perfect/error. No flashes, no animations on every tick.
-   The focus belongs on the roll, not the chips. */
+     breakdown (perfect / good / errors) — hidden on narrow viewports.
+   Muted by default, amber on streak heat, quiet accents on perfect/error.
+   No flashes or animations on every tick. */
 .pa-hud__stats {
   display: inline-flex;
   align-items: center;
-  grid-area: meta;
   margin-left: 2px;
   gap: 8px;
   font: 600 12px / 1 var(--font);
@@ -2262,22 +2325,16 @@ body.coachmark-open #top-strip.strip--dim {
     display: none;
   }
 
-  /* The transport row has hard floors (two 38px time readouts that refuse to
-     shrink, plus an 80px scrubber). Once their total exceeds the 1fr track,
-     grid lets the content overflow the track rather than clip it, so the
-     transport spills into the meta column and lands under the streak chip.
-     Total duration is the one thing here that never changes during a session,
-     so it sheds first — the scrubber still shows position. */
+  /* The total duration is static during a session, so it sheds first on
+     narrow screens; the scrubber still shows the current position. */
   .pa-hud__time--muted {
     display: none;
   }
 }
 
 @media (max-width: 900px) {
-  /* The viewport caps the HUD here, so a pinned bar would overflow the panel
-     and paint through the score. Both levels have to be released — and the
-     width must become DEFINITE at the same time, since a content-sized
-     container gives a flexible child nothing to fill. */
+  /* The viewport caps the HUD here, so scrubber and options must both
+     shrink inside a definite-width container. */
   .float-hud.pa-hud {
     width: min(calc(100vw - 24px), 880px);
   }
@@ -2297,16 +2354,25 @@ body.coachmark-open #top-strip.strip--dim {
 }
 
 @media (max-width: 440px) {
-  /* Past here they genuinely do not fit on one line, so the score gets its own
-     row rather than overlapping the transport. */
+  .pa-hud__audio {
+    gap: 6px;
+    padding-right: 6px;
+  }
+  .pa-hud .pa-hud__audio-label {
+    display: none;
+  }
+  .pa-hud .pa-hud__audio-slider {
+    width: 46px;
+  }
+  .pa-hud__options {
+    gap: 6px;
+  }
+  /* The compact transport and practice controls stack without covering one
+     another on narrow phones. */
   .pa-hud__body {
     grid-template-areas:
       "transport"
-      "meta"
       "options";
-  }
-  .pa-hud__stats {
-    margin-left: 0;
   }
 }
 
@@ -2877,6 +2943,41 @@ body.coachmark-open #top-strip.strip--dim {
   white-space: nowrap;
 }
 
+/* Learn's score is part of the existing context bar, not a second floating
+   panel over the piano roll. Keep the piece name present but visually quiet. */
+#top-strip[data-mode="learn"] .ts-status-title {
+  max-width: 240px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.ts-learn-stats-slot {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.ts-learn-stats-slot:empty {
+  display: none;
+}
+
+@media (max-width: 820px) {
+  /* Keep the compact header from squeezing the title and practice chips
+     into unreadable slivers. The Learn mode button and status dot remain. */
+  #top-strip[data-mode="learn"] .ts-status-main,
+  #top-strip .ts-learn-stats-slot {
+    display: none;
+  }
+}
+#ts-learn-stats-slot .pa-hud__stats {
+  margin-left: 0;
+  gap: 5px;
+  font-size: 11px;
+}
+#ts-learn-stats-slot .pa-hud__stat {
+  padding: 4px 7px;
+}
+
 /* Sustain-pedal light beside the title. Reads as a status lamp, like the
    mode dot: dim outline while the pedal is up, accent-filled foot with a
    soft glow while it is down. Press is snappy, release eases out like a
@@ -3325,28 +3426,7 @@ body.coachmark-open #top-strip.strip--dim {
   display: none;
 }
 
-/* Learn owns its own transport HUD. Keep this shared HUD as a compact,
-   top-docked audio mixer so falling-note playback and live keyboard input
-   remain independently adjustable without duplicating transport controls. */
-#hud.hud--learn .hud-bar > :not(.hud-group--audio) {
-  display: none;
-}
-#hud.hud--learn .hud-bar {
-  justify-content: center;
-}
-#hud.hud--learn .hud-group--audio {
-  gap: 8px;
-}
-.hud-audio-label {
-  color: var(--text-dim);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.035em;
-  text-transform: uppercase;
-}
-#hud.hud--learn .hud-group--audio .mini-slider {
-  width: 72px;
-}
+/* Learn's audio controls live in the existing Play-Along HUD options row. */
 
 .hud-drag-handle {
   display: inline-flex;
@@ -6899,6 +6979,12 @@ body.canvas-hidden #kbd-resizer {
    shadow (no downward offset) so the HUD's visual footprint is exactly
    its own bounding box. Result: zero overlap with the piano area. */
 @media (max-width: 640px) and (orientation: portrait) {
+  /* Touch layouts are fixed-position; the drag/pin handle only consumes
+     valuable width and has no useful role on a phone. */
+  .pa-hud .float-hud__handle {
+    display: none;
+  }
+
   /* Unified control container docked directly below the top-strip — HUD
      and top-strip read as one control header. Piano area is entirely
      its own space, no overlap possible. */
@@ -6951,18 +7037,6 @@ body.canvas-hidden #kbd-resizer {
   .hud-bar .hud-metro-step,
   .hud-bar .hud-metro-bpm {
     display: none;
-  }
-
-  /* Learn's compact HUD contains only the two audio sliders, so keep that
-     group visible even though the regular mobile HUD hides mini-sliders. */
-  #hud.hud--learn .hud-bar .hud-group--audio {
-    display: flex;
-    width: 100%;
-    justify-content: center;
-    gap: 7px;
-  }
-  #hud.hud--learn .hud-group--audio .mini-slider {
-    width: 48px;
   }
 
   /* Metronome pill collapses to just its toggle when steppers/BPM go. */

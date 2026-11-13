@@ -252,7 +252,6 @@ export class Controls {
             status={status}
             showPlayHud={() => mode() === 'play' && hasFile() && status() !== 'loading'}
             showLiveHud={() => mode() === 'live'}
-            showLearnAudio={() => mode() === 'learn'}
             playing={() => status() === 'playing'}
             instrumentLoading={instrumentLoading}
             sessionRecording={() => uiStore.session.recording}
@@ -433,6 +432,14 @@ export class Controls {
           setStatus(s)
           this.refreshUi()
         },
+      ),
+      watch(
+        () => store.state.volume,
+        (v) => setVolumeSig(v),
+      ),
+      watch(
+        () => store.state.liveVolume,
+        (v) => setLiveVolumeSig(v),
       ),
       watch(
         () => store.state.loadedMidi,

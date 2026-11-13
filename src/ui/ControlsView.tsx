@@ -1,4 +1,4 @@
-import { createEffect, onCleanup, onMount, Show } from 'solid-js'
+import { createEffect, onCleanup, onMount } from 'solid-js'
 import { t } from '../i18n'
 import type { LiveLooperState } from '../midi/LiveLooper'
 import type { MidiDeviceStatus } from '../midi/MidiInputManager'
@@ -40,7 +40,6 @@ export interface HudProps {
   status: () => string
   showPlayHud: () => boolean
   showLiveHud: () => boolean
-  showLearnAudio: () => boolean
   playing: () => boolean
   instrumentLoading: () => boolean
   sessionRecording: () => boolean
@@ -247,6 +246,7 @@ export function TopStripView(props: TopStripProps) {
             {props.context().title}
           </span>
         </span>
+        <div id="ts-learn-stats-slot" class="ts-learn-stats-slot" />
         <span class="ts-bars" aria-hidden="true">
           <span />
           <span />
@@ -369,14 +369,13 @@ export function HudView(props: HudProps) {
       id="hud"
       dragBtnId="hud-drag"
       storageKey="midee.hud"
-      anchor={props.showLearnAudio() ? 'top' : 'bottom'}
+      anchor="bottom"
       classList={() => ({
-        'hud--active': props.showPlayHud() || props.showLiveHud() || props.showLearnAudio(),
+        'hud--active': props.showPlayHud() || props.showLiveHud(),
         'hud--playing': props.mode() === 'play' && props.status() === 'playing',
         'hud--exporting': props.status() === 'exporting',
         'hud--live': props.showLiveHud(),
         'hud--play': props.showPlayHud(),
-        'hud--learn': props.showLearnAudio(),
       })}
       idleEnabled={() => (props.showPlayHud() && props.playing()) || props.showLiveHud()}
       locked={() => props.sessionRecording() || props.loopActive() || props.metroRunning()}
@@ -461,9 +460,6 @@ export function HudView(props: HudProps) {
             onClick={() => props.onVolume(props.volume() === 0 ? restoreVolume() : 0)}
             innerHTML={props.volume() === 0 ? icons.volumeMuted() : icons.volume()}
           />
-          <Show when={props.showLearnAudio()}>
-            <span class="hud-audio-label">Falling</span>
-          </Show>
           <input
             type="range"
             id="hud-volume"
@@ -474,20 +470,11 @@ export function HudView(props: HudProps) {
             value={props.volume()}
             /* The tooltip CSS matches :active as well as :hover, so this stays
                up during the drag and reads out live. */
-            data-tip={
-              props.showLearnAudio()
-                ? `Falling notes · ${Math.round(props.volume() * 100)}%`
-                : `${t('hud.volume')} · ${Math.round(props.volume() * 100)}%`
-            }
+            data-tip={t('hud.volume') + ' · ' + Math.round(props.volume() * 100) + '%'}
             style={{ '--pct': `${props.volume() * 100}%` }}
-            aria-label={
-              props.showLearnAudio() ? 'Falling notes audio volume' : t('hud.aria.volume')
-            }
+            aria-label={t('hud.aria.volume')}
             onInput={(e) => props.onVolume(parseFloat(e.currentTarget.value))}
           />
-          <Show when={props.showLearnAudio()}>
-            <span class="hud-audio-label">Keyboard</span>
-          </Show>
           <input
             type="range"
             id="hud-live-volume"

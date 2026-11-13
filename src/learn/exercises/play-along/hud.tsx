@@ -1,4 +1,5 @@
 import { createEffect, createMemo, createSignal, onCleanup, onMount, Show } from 'solid-js'
+import { Portal } from 'solid-js/web'
 import { t } from '../../../i18n'
 import { watch } from '../../../store/watch'
 import { formatSpeed } from '../../../ui/ControlsView'
@@ -120,6 +121,7 @@ function LiveBreakdown(props: { engine: PlayAlongEngine }) {
 
 function PlayAlongHudView(props: PlayAlongHudOptions) {
   const engine = props.engine
+  const statsMount = document.getElementById('ts-learn-stats-slot')
 
   let scrubberEl!: HTMLInputElement
   let wrapEl!: HTMLDivElement
@@ -275,6 +277,13 @@ function PlayAlongHudView(props: PlayAlongHudOptions) {
         hudWake = fn
       }}
     >
+      <Show when={statsMount}>
+        {(mount) => (
+          <Portal mount={mount()}>
+            <LiveStats engine={engine} />
+          </Portal>
+        )}
+      </Show>
       <div class="pa-hud__body">
         <div class="pa-hud__transport">
           <button
@@ -363,9 +372,49 @@ function PlayAlongHudView(props: PlayAlongHudOptions) {
           </div>
         </div>
 
-        <LiveStats engine={engine} />
-
         <div class="pa-hud__options">
+          <fieldset class="pa-hud__audio" aria-label="Audio levels">
+            <label class="pa-hud__audio-control" for="pa-volume">
+              <span class="pa-hud__audio-label">Falling</span>
+              <input
+                class="mini-slider pa-hud__audio-slider"
+                id="pa-volume"
+                type="range"
+                min="0"
+                max="1"
+                step="0.02"
+                value={engine.services.store.state.volume}
+                style={{ '--pct': String(engine.services.store.state.volume * 100) + '%' }}
+                data-tip={
+                  'Falling notes · ' + Math.round(engine.services.store.state.volume * 100) + '%'
+                }
+                aria-label="Falling notes audio volume"
+                onInput={(e) =>
+                  engine.services.store.setState('volume', parseFloat(e.currentTarget.value))
+                }
+              />
+            </label>
+            <label class="pa-hud__audio-control" for="pa-live-volume">
+              <span class="pa-hud__audio-label">Keyboard</span>
+              <input
+                class="mini-slider pa-hud__audio-slider"
+                id="pa-live-volume"
+                type="range"
+                min="0"
+                max="1"
+                step="0.02"
+                value={engine.services.store.state.liveVolume}
+                style={{ '--pct': String(engine.services.store.state.liveVolume * 100) + '%' }}
+                data-tip={
+                  'Keyboard · ' + Math.round(engine.services.store.state.liveVolume * 100) + '%'
+                }
+                aria-label="Keyboard audio volume"
+                onInput={(e) =>
+                  engine.services.store.setState('liveVolume', parseFloat(e.currentTarget.value))
+                }
+              />
+            </label>
+          </fieldset>
           {/* Same idea as the play-mode HUD chip: one control that cycles the
               presets, instead of three buttons of which two are always dead
               weight. Shift reverses, which also covers the keyboard since Enter
