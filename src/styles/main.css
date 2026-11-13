@@ -3325,6 +3325,29 @@ body.coachmark-open #top-strip.strip--dim {
   display: none;
 }
 
+/* Learn owns its own transport HUD. Keep this shared HUD as a compact,
+   top-docked audio mixer so falling-note playback and live keyboard input
+   remain independently adjustable without duplicating transport controls. */
+#hud.hud--learn .hud-bar > :not(.hud-group--audio) {
+  display: none;
+}
+#hud.hud--learn .hud-bar {
+  justify-content: center;
+}
+#hud.hud--learn .hud-group--audio {
+  gap: 8px;
+}
+.hud-audio-label {
+  color: var(--text-dim);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+#hud.hud--learn .hud-group--audio .mini-slider {
+  width: 72px;
+}
+
 .hud-drag-handle {
   display: inline-flex;
   align-items: center;
@@ -6928,6 +6951,18 @@ body.canvas-hidden #kbd-resizer {
   .hud-bar .hud-metro-step,
   .hud-bar .hud-metro-bpm {
     display: none;
+  }
+
+  /* Learn's compact HUD contains only the two audio sliders, so keep that
+     group visible even though the regular mobile HUD hides mini-sliders. */
+  #hud.hud--learn .hud-bar .hud-group--audio {
+    display: flex;
+    width: 100%;
+    justify-content: center;
+    gap: 7px;
+  }
+  #hud.hud--learn .hud-group--audio .mini-slider {
+    width: 48px;
   }
 
   /* Metronome pill collapses to just its toggle when steppers/BPM go. */

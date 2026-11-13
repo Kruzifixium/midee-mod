@@ -22,28 +22,28 @@ describe('pillWidth', () => {
   })
 
   it('widens past the bar edges for a two-glyph label on a black key', () => {
-    // 14px black-key bar, 11.5px "F♯": needs 11.5 + 2×3 = 17.5 > preferred 8,
-    // and fits within bar + 2px overhang per side = 18.
-    expect(pillWidth(11.5, 14, 40)).toBe(17.5)
+    // 14px black-key bar, 11.5px "F♯": needs 11.5 + 2×4 = 19.5 > preferred 8,
+    // and fits within bar + 4px overhang per side = 22.
+    expect(pillWidth(11.5, 14, 40)).toBe(19.5)
     // Narrower still: capped at the overhang limit, padding squeezes.
-    expect(pillWidth(11.5, 11, 40)).toBe(15)
+    expect(pillWidth(11.5, 11, 40)).toBe(19)
   })
 
   it('returns 0 when the text cannot fit with 1px padding, or the bar is short', () => {
-    expect(pillWidth(11.5, 9, 40)).toBe(0)
+    expect(pillWidth(11.5, 5, 40)).toBe(0)
     expect(pillWidth(6, 24, 7)).toBe(0)
   })
 })
 
 describe('pillTop', () => {
-  it('sits inset above the bottom edge on tall bars', () => {
-    expect(pillTop(100, 40)).toBe(100 - 4 - 14)
+  it('sits inset above the bottom edge on tall bars with the larger label badge', () => {
+    expect(pillTop(100, 40)).toBe(100 - 4 - 18)
   })
 
-  it('centres on the bar when there is no room to inset', () => {
-    expect(pillTop(100, 20)).toBe(100 - 10 - 7)
+  it('centres the larger badge on bars without enough inset room', () => {
+    expect(pillTop(100, 20)).toBe(100 - 10 - 9)
     // Shorter than the pill: overhangs symmetrically.
-    expect(pillTop(100, 8)).toBe(100 - 4 - 7)
+    expect(pillTop(100, 8)).toBe(100 - 4 - 9)
   })
 })
 

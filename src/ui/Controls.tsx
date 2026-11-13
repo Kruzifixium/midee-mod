@@ -252,6 +252,7 @@ export class Controls {
             status={status}
             showPlayHud={() => mode() === 'play' && hasFile() && status() !== 'loading'}
             showLiveHud={() => mode() === 'live'}
+            showLearnAudio={() => mode() === 'learn'}
             playing={() => status() === 'playing'}
             instrumentLoading={instrumentLoading}
             sessionRecording={() => uiStore.session.recording}
