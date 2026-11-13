@@ -80,6 +80,8 @@ const fr: Messages = {
   'customize.chord.sub': 'Nommer les accords joués · mode direct',
   'customize.noteLabels': 'Noms des notes',
   'customize.noteLabels.sub': 'Étiquette les notes qui tombent · jouer en même temps',
+  'customize.keyboardSize': 'Taille du clavier',
+  'customize.keyboardSize.option': '{count} touches',
   'customize.language': 'Langue',
   'feedback.menu': 'Avis & suggestions',
   'feedback.postSession': 'Une idée pour l’améliorer ? Dites-le-nous',

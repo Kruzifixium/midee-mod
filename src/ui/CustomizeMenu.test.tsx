@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { KeyboardSize } from '../renderer/keyboardRange'
 import { PARTICLE_STYLES } from '../renderer/particleStyles'
 import { THEMES } from '../renderer/theme'
 import { CustomizeMenu } from './CustomizeMenu'
@@ -11,6 +12,7 @@ describe('Appearance panel lifecycle', () => {
   let panelHost: HTMLDivElement
   let frames: Map<number, FrameRequestCallback>
   let nextFrame: number
+  let onSelectKeyboardSize: ReturnType<typeof vi.fn<(size: KeyboardSize) => void>>
 
   beforeEach(() => {
     vi.useFakeTimers()
@@ -35,8 +37,10 @@ describe('Appearance panel lifecycle', () => {
     triggerHost = document.createElement('div')
     panelHost = document.createElement('div')
     document.body.append(triggerHost, panelHost)
+    onSelectKeyboardSize = vi.fn<(size: KeyboardSize) => void>()
     menu = new CustomizeMenu(triggerHost, panelHost, THEMES, PARTICLE_STYLES, {
       onSelectTheme: vi.fn(),
+      onSelectKeyboardSize,
       onSelectParticle: vi.fn(),
       onToggleChord: vi.fn(),
       onToggleNoteLabels: vi.fn(),
@@ -107,6 +111,21 @@ describe('Appearance panel lifecycle', () => {
     panel().querySelector<HTMLButtonElement>('.panel-close-btn')!.click()
     expect(frames.size).toBe(0)
     expect(document.activeElement).toBe(menu.trigger)
+  })
+
+  it('offers only 49, 61, and 88 keys and reports the selected size', () => {
+    menu.setKeyboardSize('61')
+
+    const buttons = [...panel().querySelectorAll<HTMLButtonElement>('[data-keyboard-size]')]
+    expect(buttons.map((button) => button.dataset.keyboardSize)).toEqual(['49', '61', '88'])
+    expect(buttons.map((button) => button.getAttribute('aria-pressed'))).toEqual([
+      'false',
+      'true',
+      'false',
+    ])
+
+    buttons[0]!.click()
+    expect(onSelectKeyboardSize).toHaveBeenCalledWith('49')
   })
 
   it('disposing immediately after opening leaves no delayed listeners, frame, or wrappers', () => {

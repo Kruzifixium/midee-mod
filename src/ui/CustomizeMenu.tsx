@@ -1,6 +1,7 @@
 import { createSignal, For } from 'solid-js'
 import { render } from 'solid-js/web'
 import { LOCALES, type LocaleCode, locale, t } from '../i18n'
+import { KEYBOARD_SIZE_OPTIONS, type KeyboardSize } from '../renderer/keyboardRange'
 import type { ParticleStyle, ParticleStyleInfo } from '../renderer/particleStyles'
 import { accentCSS, type Theme } from '../renderer/theme'
 import { trackEvent } from '../telemetry'
@@ -20,6 +21,7 @@ export interface CustomizeMenuCallbacks {
   onSelectParticle: (index: number) => void
   onToggleChord: () => void
   onToggleNoteLabels: () => void
+  onSelectKeyboardSize: (size: KeyboardSize) => void
   onSelectLocale: (code: LocaleCode) => void
 }
 
@@ -81,12 +83,14 @@ interface MenuProps {
   particleIndex: () => number
   chordOn: () => boolean
   noteLabelsOn: () => boolean
+  keyboardSize: () => KeyboardSize
   isOpen: () => boolean
   isSheet: () => boolean
   onSelectTheme: (i: number) => void
   onSelectParticle: (i: number) => void
   onToggleChord: () => void
   onToggleNoteLabels: () => void
+  onSelectKeyboardSize: (size: KeyboardSize) => void
   onSelectLocale: (code: LocaleCode) => void
   onClose: () => void
   registerEl: (el: HTMLElement) => void
@@ -196,6 +200,29 @@ function MenuView(props: MenuProps) {
                     aria-hidden="true"
                     innerHTML={icons.check(11)}
                   />
+                </button>
+              )}
+            </For>
+          </div>
+        </div>
+
+        <div class="customize-section">
+          <div class="customize-section-head">
+            <span class="customize-section-label">{t('customize.keyboardSize')}</span>
+          </div>
+          <div class="customize-keyboard-row">
+            <For each={KEYBOARD_SIZE_OPTIONS}>
+              {(size) => (
+                <button
+                  class="customize-keyboard-chip"
+                  classList={{ 'customize-keyboard-chip--on': props.keyboardSize() === size }}
+                  type="button"
+                  data-keyboard-size={size}
+                  aria-label={t('customize.keyboardSize.option', { count: Number(size) })}
+                  aria-pressed={props.keyboardSize() === size}
+                  onClick={() => props.onSelectKeyboardSize(size)}
+                >
+                  {size}
                 </button>
               )}
             </For>
@@ -327,6 +354,7 @@ export class CustomizeMenu {
   private readonly setChordOn: (v: boolean) => void
   private readonly chordOnFn: () => boolean
   private readonly setNoteLabelsOn: (v: boolean) => void
+  private readonly setKeyboardSizeState: (v: KeyboardSize) => void
   private readonly setIsOpen: (v: boolean) => void
   private readonly setIsSheet: (v: boolean) => void
   private readonly setLabel: (v: string) => void
@@ -372,6 +400,7 @@ export class CustomizeMenu {
     const [particleIdx, setParticleIdx] = createSignal(0)
     const [chordOn, setChordOn] = createSignal(false)
     const [noteLabelsOn, setNoteLabelsOn] = createSignal(false)
+    const [keyboardSize, setKeyboardSizeState] = createSignal<KeyboardSize>('61')
     const [isOpen, setIsOpen] = createSignal(false)
     const [isSheet, setIsSheet] = createSignal(false)
     const [label, setLabel] = createSignal(t('customize.theme'))
@@ -384,6 +413,7 @@ export class CustomizeMenu {
     this.chordOnFn = chordOn
     this.setChordOn = setChordOn
     this.setNoteLabelsOn = setNoteLabelsOn
+    this.setKeyboardSizeState = setKeyboardSizeState
     this.setIsOpen = setIsOpen
     this.setIsSheet = setIsSheet
     this.setLabel = setLabel
@@ -423,12 +453,14 @@ export class CustomizeMenu {
           particleIndex={particleIdx}
           chordOn={chordOn}
           noteLabelsOn={noteLabelsOn}
+          keyboardSize={keyboardSize}
           isOpen={isOpen}
           isSheet={isSheet}
           onSelectTheme={(i) => callbacks.onSelectTheme(i)}
           onSelectParticle={(i) => callbacks.onSelectParticle(i)}
           onToggleChord={() => callbacks.onToggleChord()}
           onToggleNoteLabels={() => callbacks.onToggleNoteLabels()}
+          onSelectKeyboardSize={(size) => callbacks.onSelectKeyboardSize(size)}
           onSelectLocale={(code) => callbacks.onSelectLocale(code)}
           onClose={() => this.close(true)}
           registerEl={(el) => {
@@ -461,6 +493,10 @@ export class CustomizeMenu {
 
   setNoteLabels(on: boolean): void {
     this.setNoteLabelsOn(on)
+  }
+
+  setKeyboardSize(size: KeyboardSize): void {
+    this.setKeyboardSizeState(size)
   }
 
   // ── Open / close ──────────────────────────────────────────────────────

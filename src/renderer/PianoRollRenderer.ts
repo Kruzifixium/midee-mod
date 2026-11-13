@@ -7,6 +7,7 @@ import { type EmitCadence, scheduleEmissions } from './emitSchedule'
 import { EmberMistStrike } from './forLater/EmberMistStrike'
 import { ENABLE_FOR_LATER_VISUALS } from './forLater/visuals'
 import { KeyboardRenderer } from './KeyboardRenderer'
+import { DEFAULT_KEYBOARD_SIZE, type KeyboardSize, keyboardPitchRange } from './keyboardRange'
 import { LiveNoteRenderer } from './LiveNoteRenderer'
 import { makeMaterialAtmosphere } from './materialAtmosphere'
 import { NoteRenderer } from './NoteRenderer'
@@ -145,7 +146,10 @@ export class PianoRollRenderer {
   private liveStoreUnsub: (() => void) | null = null
   private loopStoreUnsub: (() => void) | null = null
 
-  async init(canvas: HTMLCanvasElement): Promise<void> {
+  async init(
+    canvas: HTMLCanvasElement,
+    keyboardSize: KeyboardSize = DEFAULT_KEYBOARD_SIZE,
+  ): Promise<void> {
     this.app = new Application()
 
     await this.app.init({
@@ -173,11 +177,14 @@ export class PianoRollRenderer {
     // on portrait phones, and a later resize would cause a flash.
     this.keyboardHeight = computeInitialKeyboardHeight()
 
+    const pitchRange = keyboardPitchRange(keyboardSize)
     this.viewport = new Viewport({
       canvasWidth: this.app.screen.width,
       canvasHeight: this.app.screen.height,
       keyboardHeight: this.keyboardHeight,
       pixelsPerSecond: this.pixelsPerSecond,
+      pitchMin: pitchRange.min,
+      pitchMax: pitchRange.max,
     })
 
     // Keep the CSS --keyboard-h in lockstep with the JS-side height from the
@@ -352,6 +359,15 @@ export class PianoRollRenderer {
     // may cache timeOffsetToY-derived positions though, so notify them.
     this.viewport.update({ pixelsPerSecond })
     this.rebuildExternalLayers()
+    this.presentFrame()
+  }
+
+  // Changes the user's visible keyboard range without touching MIDI data or
+  // input handling. Notes outside this range remain loaded and playable.
+  setKeyboardSize(size: KeyboardSize): void {
+    const { min, max } = keyboardPitchRange(size)
+    this.viewport.update({ pitchMin: min, pitchMax: max })
+    this.rebuildStaticLayers()
     this.presentFrame()
   }
 

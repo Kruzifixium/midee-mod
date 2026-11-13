@@ -49,6 +49,11 @@ import { sessionToMidiFile } from './midi/SessionToMidi'
 import type { LearnController } from './modes/LearnController'
 import { setNextLiveOpts } from './modes/LiveMode'
 import { MODE_CAPTURES_LIVE, type ModeContext } from './modes/ModeController'
+import {
+  DEFAULT_KEYBOARD_SIZE,
+  KEYBOARD_SIZE_OPTIONS,
+  type KeyboardSize,
+} from './renderer/keyboardRange'
 import { PianoRollRenderer } from './renderer/PianoRollRenderer'
 import { ALL_PARTICLE_STYLES, PARTICLE_STYLES, type ParticleStyle } from './renderer/particleStyles'
 import { ALL_THEMES, accentCSS, THEMES, type Theme, type ThemeId } from './renderer/theme'
@@ -203,6 +208,7 @@ export class App {
 
   private themeIndex = indexOfId(THEMES, themeStore.load())
   private instrumentIndex = indexOfId(INSTRUMENTS, instrumentStore.load())
+  private keyboardSize: KeyboardSize = keyboardSizeStore.load()
   private particleIndex = indexOfId(PARTICLE_STYLES, particleStore.load())
   private audioPrimed = false
   // Analytics one-shot flags. Reset when a new file is loaded so a user
@@ -260,7 +266,7 @@ export class App {
     // popovers, touch-friendly hit targets, etc.).
     installViewportClassSync()
 
-    await this.renderer.init(canvas)
+    await this.renderer.init(canvas, this.keyboardSize)
     this.renderer.attachClock(this.clock)
     this.renderer.setLiveNoteStore(this.liveNotes)
     this.renderer.setLoopNoteStore(this.loopNotes)
@@ -545,6 +551,7 @@ export class App {
         onSelectParticle: (idx) => this.setParticleByIndex(idx, 'menu'),
         onToggleChord: () => this.toggleChordOverlay(),
         onToggleNoteLabels: () => this.toggleNoteLabels(),
+        onSelectKeyboardSize: (size) => this.setKeyboardSize(size),
         // Locale change is rare, and almost every part of the UI was built
         // with the previous locale baked in via template literals. Reload
         // is the simplest correct path: persistence happens in setLocale,
@@ -560,6 +567,7 @@ export class App {
     this.noteLabelsOn = noteLabelsStore.load()
     this.renderer.setNoteLabels(this.noteLabelsOn)
     this.customizeMenu.setNoteLabels(this.noteLabelsOn)
+    this.customizeMenu.setKeyboardSize(this.keyboardSize)
 
     this.applyTheme(THEMES[this.themeIndex]!)
     this.applyInstrument()
@@ -1874,6 +1882,14 @@ export class App {
     track('note_labels_toggled', { on: this.noteLabelsOn })
   }
 
+  private setKeyboardSize(size: KeyboardSize): void {
+    if (!KEYBOARD_SIZE_OPTIONS.includes(size) || size === this.keyboardSize) return
+    this.keyboardSize = size
+    this.renderer.setKeyboardSize(size)
+    this.customizeMenu?.setKeyboardSize(size)
+    keyboardSizeStore.save(size)
+  }
+
   // Effective visibility = user's saved preference AND current mode supports it.
   // Play mode is excluded — the chord readout is a "what am I playing?" cue,
   // not a passive playback annotation.
@@ -2068,6 +2084,11 @@ const chordOverlayStore = booleanPersisted('midee.chordOverlay', true)
 // Note-name labels on the bars default off — a play-along aid, not the
 // default look. Never rename the key.
 const noteLabelsStore = booleanPersisted('midee.noteLabels', false)
+const keyboardSizeStore = idPersisted<KeyboardSize>(
+  'midee.keyboardSize',
+  DEFAULT_KEYBOARD_SIZE,
+  KEYBOARD_SIZE_OPTIONS,
+)
 
 // Persisted id → list index. Stores only return roster ids, so -1 is unreachable.
 function indexOfId<T extends { id: string }>(list: readonly T[], id: string): number {

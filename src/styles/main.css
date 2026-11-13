@@ -8056,6 +8056,47 @@ body.appearance-open #top-strip.strip--dim {
   background: var(--accent-soft);
 }
 
+/* ─── Piano keyboard-size selector — three equal-width, compact choices. */
+.customize-keyboard-row {
+  display: flex;
+  gap: 6px;
+  width: 100%;
+}
+
+.customize-keyboard-chip {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 7px 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    color 0.18s ease,
+    border-color 0.18s ease,
+    background 0.18s ease;
+}
+
+.customize-keyboard-chip:hover {
+  color: var(--text);
+  border-color: var(--border-hi);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.customize-keyboard-chip--on {
+  color: var(--accent);
+  border-color: var(--accent-glow);
+  background: var(--accent-soft);
+}
+
 /* ─── First-visit locale hint — a subtle bottom toast that tells the user
    we auto-detected their language and where to switch. Fades after a few
    seconds and never returns once dismissed. */
