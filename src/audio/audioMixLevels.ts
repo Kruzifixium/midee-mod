@@ -7,7 +7,11 @@ export function createAudioMixLevels(playback = 1, live = 1): AudioMixLevels {
   return { playback: clamp(playback), live: clamp(live) }
 }
 
-export function setAudioMixLevel(levels: AudioMixLevels, source: keyof AudioMixLevels, value: number): void {
+export function setAudioMixLevel(
+  levels: AudioMixLevels,
+  source: keyof AudioMixLevels,
+  value: number,
+): void {
   levels[source] = clamp(value)
 }
 

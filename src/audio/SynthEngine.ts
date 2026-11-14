@@ -101,7 +101,10 @@ export class SynthEngine implements AudioEngine {
     return this.currentId
   }
 
-  private ensureInstrument(id: InstrumentId, source: 'playback' | 'live'): Promise<InstrumentRuntime> {
+  private ensureInstrument(
+    id: InstrumentId,
+    source: 'playback' | 'live',
+  ): Promise<InstrumentRuntime> {
     const instruments = source === 'playback' ? this.playbackInstruments : this.liveInstruments
     const cached = instruments.get(id)
     if (cached) return Promise.resolve(cached)
@@ -114,7 +117,8 @@ export class SynthEngine implements AudioEngine {
     if (id === this.currentId && source === 'playback') this.loadingInstrument.set(id)
 
     const clearIfCurrent = (): void => {
-      if (this.loadingInstrument.value === id && source === 'playback') this.loadingInstrument.set(null)
+      if (this.loadingInstrument.value === id && source === 'playback')
+        this.loadingInstrument.set(null)
     }
     const destination = source === 'playback' ? getPlaybackBus() : getLiveBus()
     const promise = createInstrument(id, destination).then(

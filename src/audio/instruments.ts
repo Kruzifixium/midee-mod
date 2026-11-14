@@ -170,13 +170,19 @@ function makeReverb(opts: ConstructorParameters<typeof Reverb>[0]): Reverb {
   return r
 }
 
-export async function createInstrument(id: InstrumentId, destination: InputNode = getMasterBus()): Promise<InstrumentRuntime> {
+export async function createInstrument(
+  id: InstrumentId,
+  destination: InputNode = getMasterBus(),
+): Promise<InstrumentRuntime> {
   const inst = await buildInstrument(id, destination)
   await Promise.allSettled([...pendingReverbs])
   return inst
 }
 
-async function buildInstrument(id: InstrumentId, destination: InputNode): Promise<InstrumentRuntime> {
+async function buildInstrument(
+  id: InstrumentId,
+  destination: InputNode,
+): Promise<InstrumentRuntime> {
   switch (id) {
     case 'piano':
       return await createPiano(destination)

@@ -397,7 +397,6 @@ describe('PracticeEngine.toggle and dispose', () => {
   })
 })
 
-
 describe('Elastic Wait transport feedback', () => {
   it('brakes quickly toward a crawl instead of remaining at a moderate half-speed', () => {
     const clock = makeClock()
