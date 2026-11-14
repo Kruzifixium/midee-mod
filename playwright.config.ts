@@ -19,7 +19,7 @@ import { defineConfig, devices } from '@playwright/test'
 //   behind E2E_HEAVY (see e2e/export.spec.ts) so the default run stays fast and
 //   deterministic. Run the full set with `npm run test:e2e:heavy`.
 
-const PORT = Number(process.env.E2E_PORT ?? 4173)
+const PORT = Number(process.env.E2E_PORT ?? 4199)
 const BASE_URL = `http://localhost:${PORT}`
 
 export default defineConfig({
@@ -61,7 +61,7 @@ export default defineConfig({
   webServer: {
     command: `npx vite build && npx vite preview --port ${PORT} --strictPort`,
     url: BASE_URL,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 180_000,
   },
 })

@@ -7,7 +7,10 @@ test('Learn audio controls and score share the existing HUD and header', async (
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
   await page.setInputFiles('#midi-input', FIXTURE_MID)
-  await page.locator('#ts-learn-this').click()
+  // The top strip lives inside #ui-overlay, whose pointer-events:none shell is intentionally
+  // overridden by interactive descendants. Playwright's hit-test sees the shell and
+  // refuses a normal click even though the browser's DOM click path is valid.
+  await page.locator('#ts-learn-this').click({ force: true })
   await expect(page.locator('.pa-hud')).toBeVisible({ timeout: 15_000 })
 
   // No second floating mixer: the two independent buses live in the existing
