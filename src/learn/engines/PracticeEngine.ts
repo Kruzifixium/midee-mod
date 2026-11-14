@@ -37,6 +37,14 @@ const ENGAGE_LEAD_SEC = 0.01
 // below a typical sixteenth-note at moderate tempos.
 const EARLY_ACCEPT_SEC = 0.12
 
+// Elastic Wait v0.2: brake hard when a wait step is missed, then keep the
+// musical timeline moving at a near-crawl instead of freezing. This is a
+// temporal buffer, not a permanent adaptive-tempo mode.
+const ELASTIC_WAIT_BRAKE_SEC = 0.35
+const ELASTIC_WAIT_CRAWL_SPEED = 0.12
+const ELASTIC_WAIT_ORIENTATION_CRAWL_SPEED = 0.05
+const ELASTIC_WAIT_ORIENTATION_MISSES = 3
+
 export interface PracticeStep {
   // Start time of the chord step (seconds).
   time: number
@@ -81,6 +89,9 @@ export interface PracticeCallbacks {
   // resume playback from `resumeTime` — slightly past the chord onset so the
   // scheduler doesn't re-trigger the chord the user just played.
   onWaitEnd(resumeTime: number): void
+  // Called while waiting so the host can continuously adapt transport speed.
+  // `speed` is a normalized transport/synth speed (1 = musical target speed).
+  onWaitTick?(speed: number): void
 }
 
 // Outcome of `notePressed`. `articulationMs` is wall-clock between the FIRST
@@ -125,6 +136,10 @@ export class PracticeEngine {
   // deterministic clock via reflection — there's no production caller that
   // needs to override.
   private chordStartMs: number | null = null
+  private waitStartedMs: number | null = null
+  // Consecutive wrong presses while waiting. Three misses mean the player
+  // likely lost orientation, so the transport enters a deeper crawl.
+  private consecutiveMisses = 0
   private nowMs: () => number = () =>
     typeof performance !== 'undefined' ? performance.now() : Date.now()
 
@@ -195,7 +210,11 @@ export class PracticeEngine {
     if (!this.enabled) return { kind: 'rejected' }
     if (!this.waiting && !this.tryEngageEarly(pitch)) return { kind: 'rejected' }
     if (this.accepted.has(pitch)) return { kind: 'duplicate' }
-    if (!this.pending.has(pitch)) return { kind: 'rejected' }
+    if (!this.pending.has(pitch)) {
+      this.consecutiveMisses += 1
+      this.callbacks.onWaitTick?.(this.currentElasticSpeed())
+      return { kind: 'rejected' }
+    }
     // Articulation timer starts on the FIRST accepted pitch of the step;
     // span from first to last is what we grade.
     if (this.accepted.size === 0) {
@@ -238,7 +257,10 @@ export class PracticeEngine {
 
   private onClockTick(time: number): void {
     if (!this.enabled || !this.midi) return
-    if (this.waiting) return
+    if (this.waiting) {
+      this.emitElasticWaitSpeed()
+      return
+    }
     if (this.nextStepIdx < 0) return
     if (time < this.earliestRearmTime) return
 
@@ -258,10 +280,28 @@ export class PracticeEngine {
 
   private engageWait(step: PracticeStep): void {
     this.waiting = true
+    this.waitStartedMs = this.nowMs()
+    this.consecutiveMisses = 0
     this.pending = new Set(step.pitches)
     this.accepted = new Set()
     this.publish()
     this.callbacks.onWaitStart(step)
+    this.callbacks.onWaitTick?.(1)
+  }
+
+  private emitElasticWaitSpeed(): void {
+    this.callbacks.onWaitTick?.(this.currentElasticSpeed())
+  }
+
+  private currentElasticSpeed(): number {
+    if (this.consecutiveMisses >= ELASTIC_WAIT_ORIENTATION_MISSES) {
+      return ELASTIC_WAIT_ORIENTATION_CRAWL_SPEED
+    }
+    const started = this.waitStartedMs
+    if (started === null) return 1
+    const elapsedSec = Math.max(0, (this.nowMs() - started) / 1000)
+    const brakeProgress = Math.min(1, elapsedSec / ELASTIC_WAIT_BRAKE_SEC)
+    return 1 - brakeProgress * (1 - ELASTIC_WAIT_CRAWL_SPEED)
   }
 
   private tryEngageEarly(pitch: number): boolean {
@@ -298,6 +338,9 @@ export class PracticeEngine {
     this.pending = new Set()
     this.accepted = new Set()
     this.chordStartMs = null
+    this.waitStartedMs = null
+    this.consecutiveMisses = 0
+    this.callbacks.onWaitTick?.(1)
     this.callbacks.onWaitEnd(resumeAt)
   }
 
@@ -306,6 +349,8 @@ export class PracticeEngine {
     this.pending = new Set()
     this.accepted = new Set()
     this.chordStartMs = null
+    this.waitStartedMs = null
+    this.consecutiveMisses = 0
   }
 
   private recomputeNextStep(time: number): void {

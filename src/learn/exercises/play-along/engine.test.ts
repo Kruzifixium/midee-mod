@@ -289,8 +289,8 @@ describe('PlayAlongEngine', () => {
 
     clock.emit(2.01)
     expect(engine.practice.isWaiting).toBe(true)
-    expect(clock.playing).toBe(false)
-    expect(learnState.state.status).toBe('paused')
+    expect(clock.playing).toBe(true)
+    expect(learnState.state.status).toBe('playing')
 
     engine.setHand('right')
     expect(engine.practice.isWaiting).toBe(false)
@@ -300,8 +300,8 @@ describe('PlayAlongEngine', () => {
 
     clock.emit(4.01)
     expect(engine.practice.isWaiting).toBe(true)
-    expect(clock.playing).toBe(false)
-    expect(learnState.state.status).toBe('paused')
+    expect(clock.playing).toBe(true)
+    expect(learnState.state.status).toBe('playing')
   })
 
   it('keeps waiting when switching to the hand that owns the current wait', () => {
@@ -313,12 +313,12 @@ describe('PlayAlongEngine', () => {
 
     clock.emit(2.01)
     expect(engine.practice.isWaiting).toBe(true)
-    expect(clock.playing).toBe(false)
+    expect(clock.playing).toBe(true)
 
     engine.setHand('left')
     expect(engine.practice.isWaiting).toBe(true)
-    expect(clock.playing).toBe(false)
-    expect(learnState.state.status).toBe('paused')
+    expect(clock.playing).toBe(true)
+    expect(learnState.state.status).toBe('playing')
     expect(renderer.focusCalls.at(-1)).toEqual(['lh'])
 
     engine.onNoteOn({ pitch: 48, velocity: 1, clockTime: 2.01, source: 'midi' })
@@ -333,8 +333,10 @@ describe('PlayAlongEngine', () => {
     engine.attach(makeSplitHandMidi())
     engine.setWaitEnabled(true)
 
+    engine.play()
     clock.emit(2.01)
     expect(engine.practice.isWaiting).toBe(true)
+    engine.pause() // explicit user pause while Elastic Wait is active
     engine.setHand('right')
 
     expect(engine.practice.isWaiting).toBe(false)
@@ -553,23 +555,21 @@ describe('PlayAlongEngine transport invariants', () => {
     expect(clock.currentTime).toBe(60) // seeked to exact end, not past it
   })
 
-  it('seek() during a wait-mode pause does not resume the clock', () => {
-    // The gate is `clock.playing`, not `userWantsToPlay`. During wait-mode,
-    // both are diverged: user intends to play (userWantsToPlay=true) but the
-    // clock is halted (clock.playing=false). If the guard were swapped to
-    // userWantsToPlay, every scrub during a wait would bleed audio.
+  it('seek() during Elastic Wait keeps the transport running', () => {
+    // Elastic Wait keeps the transport alive; seek() therefore preserves the
+    // active playback state while resetting the musical position.
     const { services, clock, learnState } = makeServices()
     const engine = new PlayAlongEngine({ services, learnState })
     engine.attach(makeMidi())
     engine.setWaitEnabled(true)
     engine.play() // userWantsToPlay = true, clock.playing = true
 
-    clock.emit(2.01) // engage wait → onWaitStart → clock.pause() → clock.playing = false
+    clock.emit(2.01) // engage Elastic Wait without stopping the transport
     expect(engine.state.userWantsToPlay).toBe(true)
-    expect(clock.playing).toBe(false)
+    expect(clock.playing).toBe(true)
 
-    engine.seek(0) // wasPlaying = clock.playing = false → should NOT resume
-    expect(clock.playing).toBe(false)
+    engine.seek(0) // wasPlaying = true → resumes after the seek
+    expect(clock.playing).toBe(true)
   })
 
   it('seek() while genuinely playing resumes the clock after the seek', () => {

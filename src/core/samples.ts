@@ -37,6 +37,14 @@ export const SAMPLES: readonly Sample[] = [
     url: `${import.meta.env.BASE_URL}samples/bach-prelude-in-c.mid`,
     displayName: 'Bach - Prelude in C (BWV 846)',
   },
+  {
+    id: 'where-is-my-mind-pianox-mod',
+    title: 'Where Is My Mind? — PianoX Mod',
+    composer: 'Maxence Cyrin',
+    accent: '#ec4899',
+    url: `${import.meta.env.BASE_URL}samples/where-is-my-mind-pianox-mod.mid`,
+    displayName: 'Where Is My Mind? — PianoX Mod',
+  },
 ]
 
 export function getSample(id: string): Sample | undefined {

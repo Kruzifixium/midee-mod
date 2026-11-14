@@ -396,3 +396,77 @@ describe('PracticeEngine.toggle and dispose', () => {
     expect(onWaitStart).not.toHaveBeenCalled()
   })
 })
+
+
+describe('Elastic Wait transport feedback', () => {
+  it('brakes quickly toward a crawl instead of remaining at a moderate half-speed', () => {
+    const clock = makeClock()
+    const onWaitTick = vi.fn()
+    const engine = new PracticeEngine(clock as unknown as MasterClock, {
+      onWaitStart: vi.fn(),
+      onWaitEnd: vi.fn(),
+      onWaitTick,
+    })
+    engine.loadMidi(midiWithNotes([{ pitch: 60, time: 2 }]))
+    engine.setEnabled(true)
+    let nowMs = 0
+    ;(engine as unknown as { nowMs: () => number }).nowMs = () => nowMs
+
+    clock.emit(2)
+    nowMs = 350
+    clock.emit(2.1)
+    const speed = onWaitTick.mock.calls.at(-1)?.[0] as number
+
+    expect(speed).toBeCloseTo(0.12, 2)
+    expect(speed).toBeLessThan(0.2)
+  })
+
+  it('enters an even slower crawl after three consecutive wrong-note attempts', () => {
+    const clock = makeClock()
+    const onWaitTick = vi.fn()
+    const engine = new PracticeEngine(clock as unknown as MasterClock, {
+      onWaitStart: vi.fn(),
+      onWaitEnd: vi.fn(),
+      onWaitTick,
+    })
+    engine.loadMidi(midiWithNotes([{ pitch: 60, time: 2 }]))
+    engine.setEnabled(true)
+    let nowMs = 0
+    ;(engine as unknown as { nowMs: () => number }).nowMs = () => nowMs
+
+    clock.emit(2)
+    expect(engine.notePressed(61).kind).toBe('rejected')
+    expect(engine.notePressed(62).kind).toBe('rejected')
+    expect(engine.notePressed(63).kind).toBe('rejected')
+
+    nowMs = 1000
+    clock.emit(2.1)
+    const speed = onWaitTick.mock.calls.at(-1)?.[0] as number
+
+    expect(speed).toBeCloseTo(0.05, 2)
+  })
+
+  it('restores the musical target immediately when the correct note is found', () => {
+    const clock = makeClock()
+    const onWaitStart = vi.fn()
+    const onWaitEnd = vi.fn()
+    const onWaitTick = vi.fn()
+    const engine = new PracticeEngine(clock as unknown as MasterClock, {
+      onWaitStart,
+      onWaitEnd,
+      onWaitTick,
+    })
+    engine.loadMidi(midiWithNotes([{ pitch: 60, time: 2 }]))
+    engine.setEnabled(true)
+    let nowMs = 0
+    ;(engine as unknown as { nowMs: () => number }).nowMs = () => nowMs
+
+    clock.emit(2)
+    nowMs = 1200
+    clock.emit(2.1)
+    expect(onWaitTick.mock.calls.at(-1)?.[0]).toBeCloseTo(0.12, 2)
+
+    expect(engine.notePressed(60).kind).toBe('advanced')
+    expect(onWaitTick).toHaveBeenLastCalledWith(1)
+  })
+})

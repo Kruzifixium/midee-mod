@@ -126,12 +126,14 @@ export class PlayAlongEngine {
 
     this.practice = new PracticeEngine(opts.services.clock, {
       onWaitStart: () => {
-        // Wait-mode is a transport-level pause: halt the clock AND flip
-        // `learnState.status` so `LearnController`'s status listener
-        // releases the synth. Without the status flip, the synth keeps
-        // scheduling notes past a paused clock and drifts out of sync.
-        this.opts.services.clock.pause()
-        this.opts.learnState.setState('status', 'paused')
+        // Elastic Wait deliberately does NOT pause the transport. The master
+        // clock keeps advancing while PracticeEngine bends its speed.
+      },
+      onWaitTick: (elasticFactor: number) => {
+        const target = this.state.speedPct / 100
+        const speed = target * elasticFactor
+        this.opts.services.clock.speed = speed
+        this.opts.services.synth.setSpeed(speed)
       },
       onWaitEnd: (resumeAt: number) => {
         // Always seek so internal state + scheduler align, but only resume
@@ -234,12 +236,9 @@ export class PlayAlongEngine {
 
   seek(time: number): void {
     const clamped = Math.max(0, Math.min(this.state.duration || time, time))
-    // Gate resume on the *actual* clock state, not `userWantsToPlay`. In
-    // wait-mode the clock is paused while the user holds intent-to-play; if
-    // we resumed on intent, every scrub during a wait would briefly fire
-    // `clock.play()` → `synth.play()` and bleed audio until PracticeEngine
-    // re-engaged the wait at the next chord. Tying it to clock.playing keeps
-    // wait-paused scrubs silent — the user presses Play to resume.
+    // Gate resume on the actual transport state. During Elastic Wait the
+    // clock remains running, so a seek preserves playback; an explicit user
+    // pause leaves `clock.playing` false and therefore remains paused.
     const wasPlaying = this.opts.services.clock.playing
     const { services, learnState } = this.opts
     services.clock.pause()
