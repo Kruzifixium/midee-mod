@@ -140,7 +140,13 @@ function PlayAlongHudView(props: PlayAlongHudOptions) {
       () => engine.state.userWantsToPlay,
       () => hudWake?.(),
     )
-    onCleanup(stop)
+    const stopPractice = engine.practice.status.subscribe((status) => {
+      setWaitOn(status.enabled)
+    })
+    onCleanup(() => {
+      stop()
+      stopPractice()
+    })
   })
 
   // Scrubber max reacts to duration change only (rare event).
@@ -165,8 +171,10 @@ function PlayAlongHudView(props: PlayAlongHudOptions) {
   })
   onCleanup(tickUnsub)
 
-  const isWaitOn = () => engine.practice.isEnabled
-  const isElasticOn = () => engine.practice.isElasticEnabled
+  const [waitOn, setWaitOn] = createSignal(engine.practice.isEnabled)
+  const [elasticOn, setElasticOn] = createSignal(engine.practice.isElasticEnabled)
+  const isWaitOn = () => waitOn()
+  const isElasticOn = () => elasticOn()
 
   const loopBandStyle = createMemo<Record<string, string>>(() => {
     const dur = engine.state.duration
@@ -523,7 +531,11 @@ function PlayAlongHudView(props: PlayAlongHudOptions) {
             aria-pressed={isWaitOn()}
             data-tip={t('learn.pa.waitTip')}
             aria-label={t('learn.pa.waitAria')}
-            onClick={() => engine.setWaitEnabled(!isWaitOn())}
+            onClick={() => {
+              const next = !isWaitOn()
+              engine.setWaitEnabled(next)
+              setWaitOn(next)
+            }}
           >
             <span innerHTML={WAIT_GLYPH} />
             <span>{t('learn.pa.waitLabel')}</span>
@@ -535,7 +547,11 @@ function PlayAlongHudView(props: PlayAlongHudOptions) {
             aria-pressed={isElasticOn()}
             data-tip={t('learn.pa.elasticTip')}
             aria-label={t('learn.pa.elasticAria')}
-            onClick={() => engine.setElasticWaitEnabled(!isElasticOn())}
+            onClick={() => {
+              const next = !isElasticOn()
+              engine.setElasticWaitEnabled(next)
+              setElasticOn(next)
+            }}
           >
             <span>{t('learn.pa.elasticLabel')}</span>
           </button>

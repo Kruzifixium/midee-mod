@@ -565,6 +565,55 @@ describe('PlayAlongEngine', () => {
   })
 })
 
+describe('PlayAlongEngine wait transport mode', () => {
+  it('hard-pauses at a wait step when Elastic is disabled', () => {
+    const { services, clock, learnState } = makeServices()
+    const engine = new PlayAlongEngine({ services, learnState })
+    engine.attach(makeMidi())
+    engine.setElasticWaitEnabled(false)
+    engine.setWaitEnabled(true)
+    engine.play()
+
+    clock.emit(2.01)
+
+    expect(engine.practice.isWaiting).toBe(true)
+    expect(clock.playing).toBe(false)
+    expect(learnState.state.status).toBe('paused')
+  })
+
+  it('resumes playback when Wait is disabled during a hard wait', () => {
+    const { services, clock, learnState } = makeServices()
+    const engine = new PlayAlongEngine({ services, learnState })
+    engine.attach(makeMidi())
+    engine.setElasticWaitEnabled(false)
+    engine.setWaitEnabled(true)
+    engine.play()
+    clock.emit(2.01)
+
+    engine.setWaitEnabled(false)
+
+    expect(engine.practice.isWaiting).toBe(false)
+    expect(clock.playing).toBe(true)
+    expect(learnState.state.status).toBe('playing')
+  })
+
+  it('pauses an active Elastic wait immediately when Elastic is turned off', () => {
+    const { services, clock, learnState } = makeServices()
+    const engine = new PlayAlongEngine({ services, learnState })
+    engine.attach(makeMidi())
+    engine.setWaitEnabled(true)
+    engine.play()
+    clock.emit(2.01)
+    expect(clock.playing).toBe(true)
+
+    engine.setElasticWaitEnabled(false)
+
+    expect(engine.practice.isWaiting).toBe(true)
+    expect(clock.playing).toBe(false)
+    expect(learnState.state.status).toBe('paused')
+  })
+})
+
 describe('PlayAlongEngine transport invariants', () => {
   it('auto-pauses at the end of the piece and seeks to the exact duration', () => {
     // onTick: `if (dur > 0 && time >= dur && isPlaying)` — the only thing

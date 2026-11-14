@@ -126,8 +126,12 @@ export class PlayAlongEngine {
 
     this.practice = new PracticeEngine(opts.services.clock, {
       onWaitStart: () => {
-        // Elastic Wait deliberately does NOT pause the transport. The master
-        // clock keeps advancing while PracticeEngine bends its speed.
+        // Classic Wait is a real transport gate. Elastic Wait is the modifier
+        // that keeps the clock moving and bends its speed instead.
+        if (!this.practice.isElasticEnabled) {
+          this.opts.services.clock.pause()
+          this.opts.learnState.setState('status', 'paused')
+        }
       },
       onWaitTick: (elasticFactor: number) => {
         const target = this.state.speedPct / 100
@@ -316,11 +320,28 @@ export class PlayAlongEngine {
   }
 
   setWaitEnabled(enabled: boolean): void {
+    const wasWaiting = this.practice.isWaiting
     this.practice.setEnabled(enabled)
+    if (!enabled && wasWaiting && this.state.userWantsToPlay) {
+      this.restoreBaseSpeed()
+      this.opts.services.clock.play()
+      this.opts.learnState.setState('status', 'playing')
+    }
   }
 
   setElasticWaitEnabled(enabled: boolean): void {
+    const wasWaiting = this.practice.isWaiting
     this.practice.setElasticEnabled(enabled)
+    if (!wasWaiting || !this.state.userWantsToPlay) return
+
+    if (enabled) {
+      this.opts.services.clock.play()
+      this.opts.learnState.setState('status', 'playing')
+    } else {
+      this.restoreBaseSpeed()
+      this.opts.services.clock.pause()
+      this.opts.learnState.setState('status', 'paused')
+    }
   }
 
   setSpeedPreset(pct: number): void {
