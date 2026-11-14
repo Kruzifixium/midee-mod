@@ -1630,21 +1630,25 @@ body.coachmark-open #top-strip.strip--dim {
     padding: 8px 14px 10px 0;
     align-items: center;
   }
+  /* Keep song position and the audio mixer on separate rows so the
+     scrubber/time readout can never collide with the two volume controls. */
   .pa-hud__body {
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: auto;
-    grid-template-areas: "transport options";
-    column-gap: 12px;
-    row-gap: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    grid-template-areas:
+      "transport"
+      "options";
+    column-gap: 0;
+    row-gap: 7px;
   }
   .pa-hud__options {
     flex-wrap: nowrap;
     justify-content: flex-start;
     gap: 6px;
-    padding-top: 0;
-    padding-left: 12px;
-    border-top: 0;
-    border-left: 1px solid rgba(255, 255, 255, 0.08);
+    padding-top: 6px;
+    padding-left: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.04);
+    border-left: 0;
   }
   .pa-hud__audio {
     flex: 0 0 auto;

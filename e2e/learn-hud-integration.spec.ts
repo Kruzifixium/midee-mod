@@ -22,6 +22,22 @@ test('Learn audio controls and score share the existing HUD and header', async (
   await expect(falling.locator('xpath=ancestor::*[contains(@class,"pa-hud__options")]')).toHaveCount(1)
   await expect(keyboard.locator('xpath=ancestor::*[contains(@class,"pa-hud__options")]')).toHaveCount(1)
 
+  // The mixer must never occupy the same vertical band as the song-position
+  // scrubber. This catches the desktop regression where the two control rows
+  // were collapsed side-by-side and became hard to operate.
+  const scrub = page.locator('#pa-scrubber')
+  const scrubBox = await scrub.boundingBox()
+  const fallingBox = await falling.boundingBox()
+  const keyboardBox = await keyboard.boundingBox()
+  expect(scrubBox).not.toBeNull()
+  expect(fallingBox).not.toBeNull()
+  expect(keyboardBox).not.toBeNull()
+  expect(fallingBox!.y).toBeGreaterThanOrEqual(scrubBox!.y + scrubBox!.height)
+  expect(keyboardBox!.y).toBeGreaterThanOrEqual(scrubBox!.y + scrubBox!.height)
+
+  // The two mixer controls themselves must have distinct hit areas.
+  expect(Math.abs(fallingBox!.x - keyboardBox!.x)).toBeGreaterThanOrEqual(1)
+
   // The score belongs to the top strip, not another box over the notes.
   await expect(page.locator('#ts-learn-stats-slot #pa-stats')).toBeVisible()
   await expect(page.locator('.pa-hud #pa-stats')).toHaveCount(0)
