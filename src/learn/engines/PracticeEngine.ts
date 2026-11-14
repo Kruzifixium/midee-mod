@@ -120,6 +120,9 @@ export class PracticeEngine {
   private midi: MidiFile | null = null
   private steps: PracticeStep[] = []
   private enabled = false
+  // Elastic is a separate transport modifier: Wait can remain classic/hard,
+  // while Elastic can be toggled without changing whether a wait gate exists.
+  private elasticEnabled = true
   // Index of the next step to wait on. -1 means "no pending step" (we're
   // either past the end or at the very start).
   private nextStepIdx = -1
@@ -201,6 +204,17 @@ export class PracticeEngine {
   get isEnabled(): boolean {
     return this.enabled
   }
+
+  get isElasticEnabled(): boolean {
+    return this.elasticEnabled
+  }
+
+  setElasticEnabled(enabled: boolean): void {
+    if (this.elasticEnabled === enabled) return
+    this.elasticEnabled = enabled
+    if (this.waiting) this.emitElasticWaitSpeed()
+  }
+
   get isWaiting(): boolean {
     return this.waiting
   }
@@ -294,6 +308,7 @@ export class PracticeEngine {
   }
 
   private currentElasticSpeed(): number {
+    if (!this.elasticEnabled) return 1
     if (this.consecutiveMisses >= ELASTIC_WAIT_ORIENTATION_MISSES) {
       return ELASTIC_WAIT_ORIENTATION_CRAWL_SPEED
     }

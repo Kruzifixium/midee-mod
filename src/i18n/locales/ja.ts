@@ -382,6 +382,9 @@ const ja: Messages = {
   'learn.pa.waitTip': 'ウェイトモード · 各コードで停止します',
   'learn.pa.waitAria': 'ウェイトモードを切り替え',
   'learn.pa.waitLabel': 'ウェイト',
+  'learn.pa.elasticTip': 'Elastic Wait · 停止せずに減速',
+  'learn.pa.elasticAria': 'Elastic Wait の切り替え',
+  'learn.pa.elasticLabel': 'Elastic',
 
   'learn.streak.tip': '練習の連続日数 · 直近 14 日',
   'learn.streak.label': '日連続',

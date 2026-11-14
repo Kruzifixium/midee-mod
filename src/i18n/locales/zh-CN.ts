@@ -372,6 +372,9 @@ const zhCN: Messages = {
   'learn.pa.waitTip': '等待模式 · 在每个和弦处暂停',
   'learn.pa.waitAria': '切换等待模式',
   'learn.pa.waitLabel': '等待',
+  'learn.pa.elasticTip': 'Elastic Wait · 减速而不是暂停',
+  'learn.pa.elasticAria': '切换 Elastic Wait',
+  'learn.pa.elasticLabel': 'Elastic',
 
   'learn.streak.tip': '练习连续天数 · 最近 14 天',
   'learn.streak.label': '连续天数',

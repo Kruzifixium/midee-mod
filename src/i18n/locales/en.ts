@@ -422,6 +422,9 @@ export const en = {
   'learn.pa.waitTip': 'Wait mode · pauses at each chord',
   'learn.pa.waitAria': 'Toggle wait mode',
   'learn.pa.waitLabel': 'Wait',
+  'learn.pa.elasticTip': 'Elastic Wait · slows instead of stopping',
+  'learn.pa.elasticAria': 'Toggle Elastic Wait',
+  'learn.pa.elasticLabel': 'Elastic',
 
   // Streak row (Learn hub topbar).
   'learn.streak.tip': 'Practice streak · last 14 days',

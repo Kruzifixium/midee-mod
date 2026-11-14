@@ -42,6 +42,20 @@ test('Learn audio controls and score share the existing HUD and header', async (
   await expect(page.locator('#ts-learn-stats-slot #pa-stats')).toBeVisible()
   await expect(page.locator('.pa-hud #pa-stats')).toHaveCount(0)
 
+  // Wait and Elastic are distinct controls. Elastic can be disabled without
+  // disabling Wait, and it remains independently switchable when Wait is off.
+  const wait = page.getByRole('button', { name: 'Toggle wait mode' })
+  const elastic = page.getByRole('button', { name: 'Toggle Elastic Wait' })
+  await expect(wait).toHaveAttribute('aria-pressed', 'true')
+  await expect(elastic).toHaveAttribute('aria-pressed', 'true')
+  await elastic.click()
+  await expect(elastic).toHaveAttribute('aria-pressed', 'false')
+  await expect(wait).toHaveAttribute('aria-pressed', 'true')
+  await wait.click()
+  await expect(wait).toHaveAttribute('aria-pressed', 'false')
+  await elastic.click()
+  await expect(elastic).toHaveAttribute('aria-pressed', 'true')
+
   // The piece remains available as context, but is deliberately secondary.
   const title = page.locator('#ts-context-title')
   const titleStyle = await title.evaluate((el) => getComputedStyle(el))

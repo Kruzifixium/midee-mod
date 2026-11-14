@@ -396,6 +396,9 @@ const es: Messages = {
   'learn.pa.waitTip': 'Modo de espera · pausa en cada acorde',
   'learn.pa.waitAria': 'Alternar modo de espera',
   'learn.pa.waitLabel': 'Esperar',
+  'learn.pa.elasticTip': 'Elastic Wait · ralentiza en lugar de detenerse',
+  'learn.pa.elasticAria': 'Activar/desactivar Elastic Wait',
+  'learn.pa.elasticLabel': 'Elastic',
 
   'learn.streak.tip': 'Racha de práctica · últimos 14 días',
   'learn.streak.label': 'días de racha',

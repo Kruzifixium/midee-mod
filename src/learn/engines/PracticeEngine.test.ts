@@ -397,6 +397,60 @@ describe('PracticeEngine.toggle and dispose', () => {
   })
 })
 
+describe('Elastic Wait toggle', () => {
+  it('keeps Elastic independently switchable from classic Wait', () => {
+    const clock = makeClock()
+    const onWaitTick = vi.fn()
+    const engine = new PracticeEngine(clock as unknown as MasterClock, {
+      onWaitStart: vi.fn(),
+      onWaitEnd: vi.fn(),
+      onWaitTick,
+    })
+    engine.loadMidi(midiWithNotes([{ pitch: 60, time: 2 }]))
+
+    engine.setEnabled(true)
+    engine.setElasticEnabled(false)
+    let nowMs = 0
+    ;(engine as unknown as { nowMs: () => number }).nowMs = () => nowMs
+    clock.emit(2)
+    const classicSpeed = onWaitTick.mock.calls.at(-1)?.[0] as number
+    expect(engine.isEnabled).toBe(true)
+    expect(classicSpeed).toBe(1)
+
+    engine.setElasticEnabled(true)
+    nowMs = 350
+    clock.emit(2.1)
+    const elasticSpeed = onWaitTick.mock.calls.at(-1)?.[0] as number
+    expect(engine.isEnabled).toBe(true)
+    expect(elasticSpeed).toBeCloseTo(0.12, 2)
+  })
+
+  it('can disable Elastic without disabling Wait while a step is waiting', () => {
+    const clock = makeClock()
+    const onWaitTick = vi.fn()
+    const engine = new PracticeEngine(clock as unknown as MasterClock, {
+      onWaitStart: vi.fn(),
+      onWaitEnd: vi.fn(),
+      onWaitTick,
+    })
+    engine.loadMidi(midiWithNotes([{ pitch: 60, time: 2 }]))
+    engine.setEnabled(true)
+    engine.setElasticEnabled(true)
+    let nowMs = 0
+    ;(engine as unknown as { nowMs: () => number }).nowMs = () => nowMs
+
+    clock.emit(2)
+    nowMs = 350
+    clock.emit(2.1)
+    expect(onWaitTick.mock.calls.at(-1)?.[0]).toBeCloseTo(0.12, 2)
+
+    engine.setElasticEnabled(false)
+    clock.emit(2.2)
+    expect(onWaitTick.mock.calls.at(-1)?.[0]).toBe(1)
+    expect(engine.isWaiting).toBe(true)
+  })
+})
+
 describe('Elastic Wait transport feedback', () => {
   it('brakes quickly toward a crawl instead of remaining at a moderate half-speed', () => {
     const clock = makeClock()

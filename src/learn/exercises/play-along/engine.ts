@@ -300,6 +300,10 @@ export class PlayAlongEngine {
     this.practice.setEnabled(enabled)
   }
 
+  setElasticWaitEnabled(enabled: boolean): void {
+    this.practice.setElasticEnabled(enabled)
+  }
+
   setSpeedPreset(pct: number): void {
     this.setState('speedPct', pct)
     this.applySpeed()

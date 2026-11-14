@@ -401,6 +401,9 @@ const fr: Messages = {
   'learn.pa.waitTip': 'Mode attente · pause à chaque accord',
   'learn.pa.waitAria': 'Activer/désactiver le mode attente',
   'learn.pa.waitLabel': 'Attente',
+  'learn.pa.elasticTip': 'Elastic Wait · ralentit au lieu de s’arrêter',
+  'learn.pa.elasticAria': 'Activer/désactiver Elastic Wait',
+  'learn.pa.elasticLabel': 'Elastic',
 
   'learn.streak.tip': 'Série de pratique · 14 derniers jours',
   'learn.streak.label': 'jours de série',

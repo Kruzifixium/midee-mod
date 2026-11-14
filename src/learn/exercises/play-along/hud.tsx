@@ -166,6 +166,7 @@ function PlayAlongHudView(props: PlayAlongHudOptions) {
   onCleanup(tickUnsub)
 
   const isWaitOn = () => engine.practice.isEnabled
+  const isElasticOn = () => engine.practice.isElasticEnabled
 
   const loopBandStyle = createMemo<Record<string, string>>(() => {
     const dur = engine.state.duration
@@ -526,6 +527,17 @@ function PlayAlongHudView(props: PlayAlongHudOptions) {
           >
             <span innerHTML={WAIT_GLYPH} />
             <span>{t('learn.pa.waitLabel')}</span>
+          </button>
+          <button
+            class="pa-hud__pill"
+            classList={{ 'is-active': isElasticOn() }}
+            type="button"
+            aria-pressed={isElasticOn()}
+            data-tip={t('learn.pa.elasticTip')}
+            aria-label={t('learn.pa.elasticAria')}
+            onClick={() => engine.setElasticWaitEnabled(!isElasticOn())}
+          >
+            <span>{t('learn.pa.elasticLabel')}</span>
           </button>
         </div>
       </div>
