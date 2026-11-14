@@ -509,7 +509,12 @@ describe('Elastic Wait transport feedback', () => {
       onWaitEnd,
       onWaitTick,
     })
-    engine.loadMidi(midiWithNotes([{ pitch: 60, time: 2 }]))
+    engine.loadMidi(
+      midiWithNotes([
+        { pitch: 60, time: 2 },
+        { pitch: 62, time: 4 },
+      ]),
+    )
     engine.setEnabled(true)
     let nowMs = 0
     ;(engine as unknown as { nowMs: () => number }).nowMs = () => nowMs
@@ -521,5 +526,15 @@ describe('Elastic Wait transport feedback', () => {
 
     expect(engine.notePressed(60).kind).toBe('advanced')
     expect(onWaitTick).toHaveBeenLastCalledWith(1)
+
+    // Regression: recovery must not be a one-shot signal. The next missed
+    // note must be able to engage Elastic again instead of inheriting a stale
+    // slow transport state or remaining permanently slowed.
+    clock.emit(4)
+    expect(engine.isWaiting).toBe(true)
+    expect(engine.notePressed(61).kind).toBe('rejected')
+    nowMs = 1550
+    clock.emit(4.2)
+    expect(onWaitTick.mock.calls.at(-1)?.[0]).toBeCloseTo(0.12, 2)
   })
 })

@@ -136,6 +136,14 @@ export class PlayAlongEngine {
         this.opts.services.synth.setSpeed(speed)
       },
       onWaitEnd: (resumeAt: number) => {
+        // Restore the user's musical target explicitly. `onWaitTick(1)` is
+        // the immediate recovery signal, but making the base-speed write
+        // part of the wait-end boundary prevents a slow Elastic factor from
+        // leaking into the next step when another transport listener has
+        // re-anchored the clock in between those callbacks.
+        const target = this.state.speedPct / 100
+        this.opts.services.clock.speed = target
+        this.opts.services.synth.setSpeed(target)
         // Always seek so internal state + scheduler align, but only resume
         // transport if the user actually wants playback.
         this.opts.services.clock.seek(resumeAt)
