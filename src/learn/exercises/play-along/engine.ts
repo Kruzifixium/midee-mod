@@ -141,9 +141,7 @@ export class PlayAlongEngine {
         // part of the wait-end boundary prevents a slow Elastic factor from
         // leaking into the next step when another transport listener has
         // re-anchored the clock in between those callbacks.
-        const target = this.state.speedPct / 100
-        this.opts.services.clock.speed = target
-        this.opts.services.synth.setSpeed(target)
+        this.restoreBaseSpeed()
         // Always seek so internal state + scheduler align, but only resume
         // transport if the user actually wants playback.
         this.opts.services.clock.seek(resumeAt)
@@ -302,6 +300,19 @@ export class PlayAlongEngine {
   onNoteOff(evt: BusNoteEvent): void {
     if (!this.active) return
     this.pressedPitches.delete(evt.pitch)
+
+    // Note-Off is a final transport safety boundary. Elastic Wait normally
+    // restores the base speed when the correct note/chord advances, but a
+    // stale elastic factor must never survive the player's release event.
+    // This also covers real MIDI chord releases where several Note-Offs can
+    // arrive after the successful Note-On sequence.
+    if (!this.practice.isWaiting) this.restoreBaseSpeed()
+  }
+
+  private restoreBaseSpeed(): void {
+    const target = this.state.speedPct / 100
+    this.opts.services.clock.speed = target
+    this.opts.services.synth.setSpeed(target)
   }
 
   setWaitEnabled(enabled: boolean): void {

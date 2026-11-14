@@ -398,6 +398,32 @@ describe('PlayAlongEngine', () => {
     expect(engine.state.errors).toBe(0)
   })
 
+  it('releases a stale elastic speed when the played note is released', () => {
+    const { services, learnState } = makeServices()
+    const engine = new PlayAlongEngine({ services, learnState })
+    engine.attach(makeMidi())
+    engine.setWaitEnabled(true)
+    engine.setSpeedPreset(70)
+    const clock = services.clock as unknown as { emit: (t: number) => void }
+    clock.emit(2.01)
+
+    // The correct note advances the wait gate; the subsequent release is
+    // the final input event of the player's articulation.
+    engine.onNoteOn({ pitch: 60, velocity: 1, clockTime: 2.01, source: 'midi' })
+    engine.onNoteOn({ pitch: 64, velocity: 1, clockTime: 2.01, source: 'midi' })
+    engine.onNoteOn({ pitch: 67, velocity: 1, clockTime: 2.01, source: 'midi' })
+
+    // Simulate the reported transport leak: Elastic has slowed the transport
+    // and the release event is the last input event after the correct note.
+    services.clock.speed = 0.12
+    services.synth.setSpeed(0.12)
+    engine.onNoteOff({ pitch: 60, velocity: 0, clockTime: 2.5, source: 'midi' })
+    engine.onNoteOff({ pitch: 64, velocity: 0, clockTime: 2.5, source: 'midi' })
+    engine.onNoteOff({ pitch: 67, velocity: 0, clockTime: 2.5, source: 'midi' })
+
+    expect(services.clock.speed).toBe(0.7)
+  })
+
   it('grades a slowly-articulated multi-note chord as "good"', () => {
     // Inject a controllable wall-clock so we can advance "between" the two
     // chord presses by 250 ms — past the 80 ms perfect threshold.
