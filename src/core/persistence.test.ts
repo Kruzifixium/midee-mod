@@ -27,23 +27,13 @@ function installLocalStorageShim(): () => void {
   }
 }
 
+let uninstallPersistenceStorage: (() => void) | undefined
+beforeAll(() => { uninstallPersistenceStorage = installLocalStorageShim() })
+afterAll(() => { uninstallPersistenceStorage?.() })
+beforeEach(() => { localStorage.clear() })
+
 describe('jsonPersisted', () => {
   const key = 'midee.test.json'
-  let uninstall: () => void
-
-  beforeAll(() => {
-    uninstall = installLocalStorageShim()
-  })
-  afterAll(() => {
-    uninstall()
-  })
-  beforeEach(() => {
-    localStorage.clear()
-  })
-  afterEach(() => {
-    localStorage.clear()
-  })
-
   it('returns the fallback when the key is missing', () => {
     const store = jsonPersisted(key, { count: 0 })
     expect(store.load()).toEqual({ count: 0 })
@@ -95,8 +85,6 @@ describe('jsonPersisted', () => {
 
 describe('booleanPersisted', () => {
   const key = 'midee.test.bool'
-  beforeEach(() => localStorage.clear())
-
   it('round-trips true', () => {
     const s = booleanPersisted(key, false)
     s.save(true)
@@ -126,8 +114,6 @@ describe('booleanPersisted', () => {
 
 describe('numberPersisted', () => {
   const key = 'midee.test.num'
-  beforeEach(() => localStorage.clear())
-
   it('round-trips a value in range', () => {
     const s = numberPersisted(key, 50, 0, 100)
     s.save(75)
@@ -170,8 +156,6 @@ describe('idPersisted', () => {
   const ids = ['dark', 'midnight', 'neon', 'sunset'] as const
   type Id = (typeof ids)[number]
   const legacy = { key: legacyKey, ids }
-
-  beforeEach(() => localStorage.clear())
 
   it('round-trips a valid id', () => {
     const s = idPersisted<Id>(key, 'sunset', ids)

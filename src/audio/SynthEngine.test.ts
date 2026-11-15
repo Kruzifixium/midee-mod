@@ -114,6 +114,12 @@ vi.mock('tone', () => {
 
 // The master bus owns the volume node; SynthEngine only forwards the slider.
 vi.mock('./masterBus', () => ({
+  getPlaybackBus: () => ({ id: 'playback-bus' }),
+  getLiveBus: () => ({ id: 'live-bus' }),
+  setPlaybackVolume: (v: number) => {
+    holder.destinationVolume.value = v
+  },
+  setLiveVolume: () => {},
   setMasterVolume: (v: number) => {
     holder.destinationVolume.value = v
   },
