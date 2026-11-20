@@ -1,13 +1,17 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { idPersisted } from '../../core/persistence'
+import { installLocalStorageShim } from '../../test/localStorageShim'
 import { ALL_PARTICLE_STYLES, PARTICLE_STYLES } from '../particleStyles'
 import { ALL_THEMES, THEMES } from '../theme'
 import { availableVisuals, FOR_LATER_PARTICLE_IDS, FOR_LATER_THEME_IDS } from './visuals'
-import { installLocalStorageShim } from '../../test/localStorageShim'
 
-let uninstallStorage: (() => void)
-beforeAll(() => { uninstallStorage = installLocalStorageShim() })
-afterAll(() => { uninstallStorage() })
+let uninstallStorage: () => void
+beforeAll(() => {
+  uninstallStorage = installLocalStorageShim()
+})
+afterAll(() => {
+  uninstallStorage()
+})
 beforeEach(() => localStorage.clear())
 
 describe('visual release gate', () => {

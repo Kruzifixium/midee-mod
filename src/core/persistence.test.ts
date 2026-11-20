@@ -28,9 +28,15 @@ function installLocalStorageShim(): () => void {
 }
 
 let uninstallPersistenceStorage: (() => void) | undefined
-beforeAll(() => { uninstallPersistenceStorage = installLocalStorageShim() })
-afterAll(() => { uninstallPersistenceStorage?.() })
-beforeEach(() => { localStorage.clear() })
+beforeAll(() => {
+  uninstallPersistenceStorage = installLocalStorageShim()
+})
+afterAll(() => {
+  uninstallPersistenceStorage?.()
+})
+beforeEach(() => {
+  localStorage.clear()
+})
 
 describe('jsonPersisted', () => {
   const key = 'midee.test.json'
