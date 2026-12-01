@@ -43,6 +43,7 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         launchOptions: {
+          executablePath: '/usr/bin/chromium',
           // Only the AV export (E2E_HEAVY) needs these: VideoExporter.pickCodec
           // probes H.264 with `hardwareAcceleration: 'prefer-hardware'`, which plain
           // headless Chromium rejects (no HW encoder). ANGLE+SwiftShader gives it a
