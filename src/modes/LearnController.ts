@@ -21,6 +21,7 @@ import {
   trackMidiLoaded,
   trackMidiLoadFailed,
 } from '../telemetry'
+import { getRisingNotesEnabled } from '../ui/risingNotesPreference'
 import type { ModeContext } from './ModeController'
 
 // Learn mode host. Owns all Learn-scoped state (loaded MIDI, transport,
@@ -92,7 +93,7 @@ export class LearnController {
     services.renderer.clearMidi()
     // Hide the ascending live-note sprites — Learn surfaces show the scheduled
     // piece (if any) and user presses should only highlight the keyboard.
-    services.renderer.setLiveNotesVisible(false)
+    services.renderer.setLiveNotesVisible(getRisingNotesEnabled())
     trackPanel.close()
     dropzone.hide()
     keyboardInput.enable()

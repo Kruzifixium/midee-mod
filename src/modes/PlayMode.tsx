@@ -1,6 +1,7 @@
 import { createEffect, onMount } from 'solid-js'
 import { useApp } from '../store/AppCtx'
 import { track, trackEvent } from '../telemetry'
+import { getRisingNotesEnabled } from '../ui/risingNotesPreference'
 
 // Playback surface for a loaded MIDI file. Mount happens when the store's
 // mode transitions to 'play' — which only occurs in `completePlayLoad`, so
@@ -43,7 +44,7 @@ export function PlayMode() {
     // Play mode owns the falling-note lane. Live keyboard presses still light
     // the keys and sound through the separate live audio bus, but their
     // ascending live-note trails belong to Live mode, not file playback.
-    services.renderer.setLiveNotesVisible(false)
+    services.renderer.setLiveNotesVisible(getRisingNotesEnabled())
     // Dual-fire during the 2-week rename migration window. `play_mode_entered`
     // is the canonical successor; `file_mode_entered` is scheduled for
     // removal after 2026-05-07.

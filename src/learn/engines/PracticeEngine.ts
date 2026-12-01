@@ -44,6 +44,20 @@ const ELASTIC_WAIT_BRAKE_SEC = 0.35
 const ELASTIC_WAIT_CRAWL_SPEED = 0.12
 const ELASTIC_WAIT_ORIENTATION_CRAWL_SPEED = 0.05
 const ELASTIC_WAIT_ORIENTATION_MISSES = 3
+// Elastic also works with Wait OFF. When a target is missed, the timeline
+// enters an elastic recovery phase for the note's own duration: effectively
+// 0% -> 100%, with a strong exponential ease-in. The first ~7/8 stay very
+// slow; the final eighth contains most of the acceleration.
+const ELASTIC_APPROACH_SEC = 1.5
+const ELASTIC_MIN_SPEED = 0.02
+const ELASTIC_MAX_CHANGE_PER_SEC = 3
+const ELASTIC_RECOVERY_EXPONENT = 6
+const ELASTIC_RECOVERY_FLOOR = 0.02
+// When the player catches the missed target during recovery, release from
+// the current crawl speed to 100% quickly but continuously. This is deliberately
+// much shorter than a note recovery window: finding the note should immediately
+// restore normal musical flow without a jarring speed jump.
+const ELASTIC_RELEASE_SEC = 0.16
 
 export interface PracticeStep {
   // Start time of the chord step (seconds).
@@ -120,9 +134,16 @@ export class PracticeEngine {
   private midi: MidiFile | null = null
   private steps: PracticeStep[] = []
   private enabled = false
-  // Elastic is a separate transport modifier: Wait can remain classic/hard,
-  // while Elastic can be toggled without changing whether a wait gate exists.
+  // Wait is a gate; Elastic is a transport modifier. They are deliberately
+  // independent so Elastic can bend the timeline even when Wait is OFF.
+  private waitEnabled = true
   private elasticEnabled = true
+  private elasticFactor = 1
+  private lastElasticTickMs: number | null = null
+  private elasticRecoveryStep: PracticeStep | null = null
+  private elasticRecoveryStartedAt: number | null = null
+  private elasticReleaseStartedAt: number | null = null
+  private elasticReleaseFrom = 1
   // Index of the next step to wait on. -1 means "no pending step" (we're
   // either past the end or at the very start).
   private nextStepIdx = -1
@@ -209,10 +230,24 @@ export class PracticeEngine {
     return this.elasticEnabled
   }
 
+  setWaitEnabled(enabled: boolean): void {
+    if (this.waitEnabled === enabled) return
+    this.waitEnabled = enabled
+    if (!enabled) this.releaseInternalState()
+    this.lastElasticTickMs = null
+  }
+
+  get isWaitEnabled(): boolean {
+    return this.waitEnabled
+  }
+
   setElasticEnabled(enabled: boolean): void {
     if (this.elasticEnabled === enabled) return
     this.elasticEnabled = enabled
+    this.elasticFactor = 1
+    this.lastElasticTickMs = null
     if (this.waiting) this.emitElasticWaitSpeed()
+    else this.callbacks.onWaitTick?.(1)
   }
 
   get isWaiting(): boolean {
@@ -222,6 +257,24 @@ export class PracticeEngine {
   // See `PressOutcome` for the four kinds and what they signal.
   notePressed(pitch: number): PressOutcome {
     if (!this.enabled) return { kind: 'rejected' }
+
+    // Elastic recovery is intentionally playable with Wait OFF: the missed
+    // target remains the active obligation until its recovery window ends or
+    // the player finally hits it.
+    if (!this.waiting && !this.waitEnabled && this.elasticRecoveryStep) {
+      if (!this.elasticRecoveryStep.pitches.has(pitch)) {
+        this.consecutiveMisses += 1
+        return { kind: 'rejected' }
+      }
+      const clearedStep = this.elasticRecoveryStep
+      const nextIdx = this.nextStepIdx + 1
+      this.nextStepIdx = nextIdx < this.steps.length ? nextIdx : -1
+      this.startElasticRelease()
+      this.publish()
+      return { kind: 'advanced', articulationMs: 0, clearedStep }
+    }
+
+    if (!this.waitEnabled) return { kind: 'rejected' }
     if (!this.waiting && !this.tryEngageEarly(pitch)) return { kind: 'rejected' }
     if (this.accepted.has(pitch)) return { kind: 'duplicate' }
     if (!this.pending.has(pitch)) {
@@ -272,16 +325,58 @@ export class PracticeEngine {
   private onClockTick(time: number): void {
     if (!this.enabled || !this.midi) return
     if (this.waiting) {
-      this.emitElasticWaitSpeed()
+      // Wait engages slightly before the target so an early correct hit is
+      // accepted, but Elastic must NOT brake during that lead-in. The slowdown
+      // starts at the actual note time: that is the moment the player has
+      // missed the target and needs the recovery window.
+      if (this.elasticEnabled && this.nextStepIdx >= 0) {
+        const step = this.steps[this.nextStepIdx]
+        if (step && time >= step.time) {
+          if (!this.elasticRecoveryStep) {
+            this.elasticRecoveryStep = step
+            this.elasticRecoveryStartedAt = step.time
+          }
+          this.emitElasticRecoverySpeed(time)
+          return
+        }
+      }
+      this.callbacks.onWaitTick?.(1)
       return
     }
     if (this.nextStepIdx < 0) return
-    if (time < this.earliestRearmTime) return
 
+    // With Wait OFF the cursor still advances through elapsed targets. Elastic
+    // then works against the *next* future target instead of getting stuck on
+    // the first note forever.
+    if (!this.waitEnabled) {
+      if (this.elasticReleaseStartedAt !== null) {
+        this.emitElasticReleaseSpeed()
+        if (this.elasticReleaseStartedAt !== null) return
+      }
+      if (this.elasticEnabled) this.emitElasticApproachSpeed(time)
+      if (this.elasticRecoveryStep) {
+        const startedAt = this.elasticRecoveryStartedAt ?? time
+        const duration = Math.max(
+          0.08,
+          this.elasticRecoveryStep.latestEnd - this.elasticRecoveryStep.time,
+        )
+        if (time >= startedAt + duration) {
+          this.nextStepIdx += 1
+          this.clearElasticRecovery()
+        }
+        return
+      }
+      this.advanceElapsedSteps(time)
+      return
+    }
+
+    if (time < this.earliestRearmTime) return
+    if (this.elasticEnabled) this.emitElasticApproachSpeed(time)
     this.engageWaitIfDue(time)
   }
 
   private engageWaitIfDue(time: number): boolean {
+    if (!this.waitEnabled) return false
     const step = this.steps[this.nextStepIdx]
     if (!step) return false
 
@@ -290,6 +385,112 @@ export class PracticeEngine {
       return true
     }
     return false
+  }
+
+  private advanceElapsedSteps(time: number): void {
+    while (this.nextStepIdx >= 0) {
+      const step = this.steps[this.nextStepIdx]
+      if (!step || step.time > time) return
+      this.nextStepIdx += 1
+      if (this.nextStepIdx >= this.steps.length) {
+        this.nextStepIdx = -1
+        return
+      }
+    }
+  }
+
+  private emitElasticApproachSpeed(time: number): void {
+    if (!this.elasticEnabled) return
+
+    // Once a target is actually missed, stop using distance-to-next-note.
+    // From that moment the target owns the tempo curve for its own duration.
+    if (this.elasticRecoveryStep) {
+      this.emitElasticRecoverySpeed(time)
+      return
+    }
+
+    const step = this.steps[this.nextStepIdx]
+    if (!step) return
+
+    const distance = Math.max(0, step.time - time)
+    const progress = Math.min(1, Math.max(0, 1 - distance / ELASTIC_APPROACH_SEC))
+    const desired = 1 - progress * (1 - ELASTIC_MIN_SPEED)
+    this.setElasticFactor(desired)
+    this.callbacks.onWaitTick?.(this.elasticFactor)
+
+    if (time >= step.time) {
+      this.elasticRecoveryStep = step
+      this.elasticRecoveryStartedAt = step.time
+      this.emitElasticRecoverySpeed(time)
+    }
+  }
+
+  private emitElasticRecoverySpeed(time: number): void {
+    const step = this.elasticRecoveryStep
+    const startedAt = this.elasticRecoveryStartedAt
+    if (!step || startedAt === null) return
+
+    const duration = Math.max(0.08, step.latestEnd - step.time)
+    const elapsed = Math.max(0, time - startedAt)
+    const progress = Math.min(1, elapsed / duration)
+    // Strong ease-in: almost no acceleration at first, then most of the
+    // speed arrives near the end of the note.
+    const curve =
+      (Math.exp(ELASTIC_RECOVERY_EXPONENT * progress) - 1) /
+      (Math.exp(ELASTIC_RECOVERY_EXPONENT) - 1)
+    const desired = ELASTIC_RECOVERY_FLOOR + curve * (1 - ELASTIC_RECOVERY_FLOOR)
+    // The recovery curve itself is the rate limiter. Do not apply a second
+    // linear slew limiter here; that would flatten the exponential shape.
+    this.elasticFactor = desired
+    this.callbacks.onWaitTick?.(this.elasticFactor)
+  }
+
+  private setElasticFactor(desired: number): void {
+    const now = this.nowMs()
+    const dtSec =
+      this.lastElasticTickMs === null ? 0 : Math.max(0, (now - this.lastElasticTickMs) / 1000)
+    this.lastElasticTickMs = now
+    const maxDelta = ELASTIC_MAX_CHANGE_PER_SEC * dtSec
+    if (dtSec <= 0) this.elasticFactor = desired
+    else this.elasticFactor += Math.max(-maxDelta, Math.min(maxDelta, desired - this.elasticFactor))
+    this.elasticFactor = Math.max(ELASTIC_RECOVERY_FLOOR, Math.min(1, this.elasticFactor))
+  }
+
+  private startElasticRelease(): void {
+    this.elasticReleaseFrom = this.elasticFactor
+    this.elasticReleaseStartedAt = this.nowMs()
+    this.elasticRecoveryStep = null
+    this.elasticRecoveryStartedAt = null
+  }
+
+  private emitElasticReleaseSpeed(): void {
+    const startedAt = this.elasticReleaseStartedAt
+    if (startedAt === null) return
+
+    const elapsedSec = Math.max(0, (this.nowMs() - startedAt) / 1000)
+    const progress = Math.min(1, elapsedSec / ELASTIC_RELEASE_SEC)
+    // Ease-out exponential: leave the current recovery speed immediately,
+    // then cover almost all remaining distance to 100% in the first part of
+    // the short release window, finishing exactly at 1.0 without a jump.
+    const curve = progress >= 1 ? 1 : 1 - 2 ** (-10 * progress)
+    this.elasticFactor = this.elasticReleaseFrom + (1 - this.elasticReleaseFrom) * curve
+    this.callbacks.onWaitTick?.(this.elasticFactor)
+
+    if (progress >= 1) {
+      this.elasticReleaseStartedAt = null
+      this.elasticReleaseFrom = 1
+      this.elasticFactor = 1
+      this.lastElasticTickMs = null
+    }
+  }
+
+  private clearElasticRecovery(): void {
+    this.elasticRecoveryStep = null
+    this.elasticRecoveryStartedAt = null
+    this.elasticReleaseStartedAt = null
+    this.elasticReleaseFrom = 1
+    this.elasticFactor = 1
+    this.lastElasticTickMs = null
   }
 
   private engageWait(step: PracticeStep): void {

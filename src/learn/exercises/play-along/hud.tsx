@@ -4,6 +4,7 @@ import { t } from '../../../i18n'
 import { watch } from '../../../store/watch'
 import { formatSpeed } from '../../../ui/ControlsView'
 import { FloatingHud } from '../../../ui/FloatingHud'
+import { getRisingNotesEnabled, setRisingNotesEnabled } from '../../../ui/risingNotesPreference'
 import { createMountHandle } from '../../ui/mountComponent'
 import { cycleSpeedPreset, type PlayAlongEngine } from './engine'
 
@@ -143,6 +144,7 @@ function PlayAlongHudView(props: PlayAlongHudOptions) {
     const stopPractice = engine.practice.status.subscribe((status) => {
       setWaitOn(status.enabled)
     })
+    engine.services.renderer.setLiveNotesVisible(risingNotesOn())
     onCleanup(() => {
       stop()
       stopPractice()
@@ -173,6 +175,7 @@ function PlayAlongHudView(props: PlayAlongHudOptions) {
 
   const [waitOn, setWaitOn] = createSignal(engine.practice.isEnabled)
   const [elasticOn, setElasticOn] = createSignal(engine.practice.isElasticEnabled)
+  const [risingNotesOn, setRisingNotesOn] = createSignal(getRisingNotesEnabled())
   const isWaitOn = () => waitOn()
   const isElasticOn = () => elasticOn()
 
@@ -539,6 +542,22 @@ function PlayAlongHudView(props: PlayAlongHudOptions) {
           >
             <span innerHTML={WAIT_GLYPH} />
             <span>{t('learn.pa.waitLabel')}</span>
+          </button>
+          <button
+            class="pa-hud__pill"
+            classList={{ 'is-active': risingNotesOn() }}
+            type="button"
+            aria-pressed={risingNotesOn()}
+            data-tip="Rising Notes · live keyboard trails"
+            aria-label="Toggle Rising Notes"
+            onClick={() => {
+              const next = !risingNotesOn()
+              setRisingNotesOn(next)
+              setRisingNotesEnabled(next)
+              engine.services.renderer.setLiveNotesVisible(next)
+            }}
+          >
+            <span>Rising</span>
           </button>
           <button
             class="pa-hud__pill"

@@ -412,17 +412,22 @@ describe('Elastic Wait toggle', () => {
     engine.setElasticEnabled(false)
     let nowMs = 0
     ;(engine as unknown as { nowMs: () => number }).nowMs = () => nowMs
-    clock.emit(2)
-    const classicSpeed = onWaitTick.mock.calls.at(-1)?.[0] as number
+    clock.emit(1.9)
+    const preTargetClassicSpeed = onWaitTick.mock.calls.at(-1)?.[0] as number
     expect(engine.isEnabled).toBe(true)
-    expect(classicSpeed).toBe(1)
+    expect(preTargetClassicSpeed).toBe(1)
 
     engine.setElasticEnabled(true)
     nowMs = 350
+    clock.emit(1.99)
+    const preTargetElasticSpeed = onWaitTick.mock.calls.at(-1)?.[0] as number
+    expect(engine.isEnabled).toBe(true)
+    expect(preTargetElasticSpeed).toBe(1)
+
+    nowMs = 450
     clock.emit(2.1)
     const elasticSpeed = onWaitTick.mock.calls.at(-1)?.[0] as number
-    expect(engine.isEnabled).toBe(true)
-    expect(elasticSpeed).toBeCloseTo(0.12, 2)
+    expect(elasticSpeed).toBeLessThan(0.04)
   })
 
   it('can disable Elastic without disabling Wait while a step is waiting', () => {
@@ -439,10 +444,11 @@ describe('Elastic Wait toggle', () => {
     let nowMs = 0
     ;(engine as unknown as { nowMs: () => number }).nowMs = () => nowMs
 
-    clock.emit(2)
-    nowMs = 350
+    clock.emit(1.99)
+    expect(onWaitTick.mock.calls.at(-1)?.[0]).toBe(1)
+    nowMs = 450
     clock.emit(2.1)
-    expect(onWaitTick.mock.calls.at(-1)?.[0]).toBeCloseTo(0.12, 2)
+    expect(onWaitTick.mock.calls.at(-1)?.[0]).toBeLessThan(0.04)
 
     engine.setElasticEnabled(false)
     clock.emit(2.2)
@@ -452,7 +458,58 @@ describe('Elastic Wait toggle', () => {
 })
 
 describe('Elastic Wait transport feedback', () => {
-  it('brakes quickly toward a crawl instead of remaining at a moderate half-speed', () => {
+  it('works with Wait OFF: slows before the target and ramps back up for the next target', () => {
+    const clock = makeClock()
+    const onWaitTick = vi.fn()
+    const engine = new PracticeEngine(clock as unknown as MasterClock, {
+      onWaitStart: vi.fn(),
+      onWaitEnd: vi.fn(),
+      onWaitTick,
+    })
+    engine.loadMidi(
+      midiWithNotes([
+        { pitch: 60, time: 2 },
+        { pitch: 62, time: 4 },
+      ]),
+    )
+    engine.setEnabled(true)
+    engine.setWaitEnabled(false)
+    let nowMs = 0
+    ;(engine as unknown as { nowMs: () => number }).nowMs = () => nowMs
+
+    // Outside the approach window we cruise at the user's selected speed.
+    clock.emit(0)
+    expect(onWaitTick).toHaveBeenLastCalledWith(1)
+
+    // Near the first target, Elastic bends the transport down.
+    nowMs = 1000
+    clock.emit(1.25)
+    expect(onWaitTick.mock.calls.at(-1)?.[0]).toBeLessThan(0.6)
+    expect(engine.isWaiting).toBe(false)
+
+    // Given time to settle, the target becomes a near-stop rather than a
+    // 50%-ish slowdown.
+    nowMs = 2500
+    clock.emit(1.99)
+    expect(onWaitTick.mock.calls.at(-1)?.[0]).toBeLessThan(0.1)
+
+    // Once the first target has passed, the next target is far enough away to
+    // recover — but recovery is deliberately gradual rather than a jump to 1.
+    nowMs = 3000
+    clock.emit(2.44)
+    const lateCurve = onWaitTick.mock.calls.at(-1)?.[0] as number
+    expect(lateCurve).toBeGreaterThan(0.3)
+    expect(lateCurve).toBeLessThan(0.9)
+
+    // The final eighth is where the exponential curve really opens up.
+    nowMs = 3040
+    clock.emit(2.49)
+    const finalEighth = onWaitTick.mock.calls.at(-1)?.[0] as number
+    expect(finalEighth).toBeGreaterThan(0.8)
+    expect(finalEighth).toBeLessThanOrEqual(1)
+  })
+
+  it('starts the exponential recovery at the target instead of braking during the lead-in', () => {
     const clock = makeClock()
     const onWaitTick = vi.fn()
     const engine = new PracticeEngine(clock as unknown as MasterClock, {
@@ -465,13 +522,13 @@ describe('Elastic Wait transport feedback', () => {
     let nowMs = 0
     ;(engine as unknown as { nowMs: () => number }).nowMs = () => nowMs
 
-    clock.emit(2)
+    clock.emit(1.99)
+    expect(onWaitTick.mock.calls.at(-1)?.[0]).toBe(1)
+
     nowMs = 350
     clock.emit(2.1)
     const speed = onWaitTick.mock.calls.at(-1)?.[0] as number
-
-    expect(speed).toBeCloseTo(0.12, 2)
-    expect(speed).toBeLessThan(0.2)
+    expect(speed).toBeLessThan(0.04)
   })
 
   it('enters an even slower crawl after three consecutive wrong-note attempts', () => {
@@ -496,7 +553,7 @@ describe('Elastic Wait transport feedback', () => {
     clock.emit(2.1)
     const speed = onWaitTick.mock.calls.at(-1)?.[0] as number
 
-    expect(speed).toBeCloseTo(0.05, 2)
+    expect(speed).toBeLessThan(0.04)
   })
 
   it('restores the musical target immediately when the correct note is found', () => {
@@ -516,25 +573,41 @@ describe('Elastic Wait transport feedback', () => {
       ]),
     )
     engine.setEnabled(true)
+    engine.setWaitEnabled(false)
     let nowMs = 0
     ;(engine as unknown as { nowMs: () => number }).nowMs = () => nowMs
 
-    clock.emit(2)
+    clock.emit(1.99)
     nowMs = 1200
     clock.emit(2.1)
-    expect(onWaitTick.mock.calls.at(-1)?.[0]).toBeCloseTo(0.12, 2)
+    expect(onWaitTick.mock.calls.at(-1)?.[0]).toBeLessThan(0.04)
 
     expect(engine.notePressed(60).kind).toBe('advanced')
+
+    // A correct recovery hit must not jump from the current crawl speed to 100%.
+    // It should release smoothly, but very quickly, so we lose essentially no
+    // musical time once the player has found the target.
+    const releaseStart = onWaitTick.mock.calls.at(-1)?.[0] as number
+    expect(releaseStart).toBeGreaterThanOrEqual(0.02)
+    expect(releaseStart).toBeLessThan(0.1)
+
+    nowMs = 1225
+    clock.emit(2.125)
+    const releaseMid = onWaitTick.mock.calls.at(-1)?.[0] as number
+    expect(releaseMid).toBeGreaterThan(releaseStart)
+    expect(releaseMid).toBeLessThan(1)
+
+    nowMs = 1400
+    clock.emit(2.3)
     expect(onWaitTick).toHaveBeenLastCalledWith(1)
 
-    // Regression: recovery must not be a one-shot signal. The next missed
-    // note must be able to engage Elastic again instead of inheriting a stale
-    // slow transport state or remaining permanently slowed.
-    clock.emit(4)
-    expect(engine.isWaiting).toBe(true)
-    expect(engine.notePressed(61).kind).toBe('rejected')
+    // Regression: release must not leave Elastic permanently at 100% or
+    // consume the next target. The next missed target can enter a fresh
+    // recovery independently.
+    clock.emit(3.99)
     nowMs = 1550
     clock.emit(4.2)
-    expect(onWaitTick.mock.calls.at(-1)?.[0]).toBeCloseTo(0.12, 2)
+    const nextRecovery = onWaitTick.mock.calls.at(-1)?.[0] as number
+    expect(nextRecovery).toBeLessThan(0.1)
   })
 })

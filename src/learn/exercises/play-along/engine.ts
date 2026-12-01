@@ -217,6 +217,9 @@ export class PlayAlongEngine {
     if (!this.active) return
     this.setState('userWantsToPlay', true)
     const { services, learnState } = this.opts
+    // PracticeEngine stays alive for the whole Play-Along session. Wait is a
+    // separate gate, so Elastic can remain active when the Wait toggle is off.
+    this.practice.setEnabled(true)
     this.practice.notifySeek(services.clock.currentTime)
     // Status BEFORE clock: clock.play()'s synchronous first tick may engage
     // wait-mode, which flips status back to paused. Set playing first so
@@ -321,8 +324,12 @@ export class PlayAlongEngine {
 
   setWaitEnabled(enabled: boolean): void {
     const wasWaiting = this.practice.isWaiting
-    this.practice.setEnabled(enabled)
+    if (enabled) this.practice.setEnabled(true)
+    this.practice.setWaitEnabled(enabled)
     if (!enabled && wasWaiting && this.state.userWantsToPlay) {
+      // Elastic remains active when Wait is turned off. Do not leave the
+      // transport permanently at the old crawl speed; the next clock tick
+      // immediately retargets speed from the next upcoming note.
       this.restoreBaseSpeed()
       this.opts.services.clock.play()
       this.opts.learnState.setState('status', 'playing')
@@ -332,15 +339,17 @@ export class PlayAlongEngine {
   setElasticWaitEnabled(enabled: boolean): void {
     const wasWaiting = this.practice.isWaiting
     this.practice.setElasticEnabled(enabled)
-    if (!wasWaiting || !this.state.userWantsToPlay) return
+    if (!this.state.userWantsToPlay) return
 
-    if (enabled) {
+    if (!enabled) {
+      this.restoreBaseSpeed()
+      if (wasWaiting) {
+        this.opts.services.clock.pause()
+        this.opts.learnState.setState('status', 'paused')
+      }
+    } else if (wasWaiting) {
       this.opts.services.clock.play()
       this.opts.learnState.setState('status', 'playing')
-    } else {
-      this.restoreBaseSpeed()
-      this.opts.services.clock.pause()
-      this.opts.learnState.setState('status', 'paused')
     }
   }
 
