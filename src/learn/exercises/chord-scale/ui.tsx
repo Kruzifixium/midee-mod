@@ -9,6 +9,7 @@ export interface ChordScaleUiOptions {
   engine: ChordScaleEngine
   onCloseExercise: () => void
   onFinished: () => void
+  onHintModeChanged: (mode: ChordScaleHintMode) => void
 }
 
 const HINTS: readonly { mode: ChordScaleHintMode; label: string }[] = [
@@ -136,6 +137,7 @@ function ChordScaleCard(props: ChordScaleUiOptions) {
                   onClick={() => {
                     engine.setHintMode(item.mode)
                     setHint(item.mode)
+                    props.onHintModeChanged(item.mode)
                   }}
                 >
                   {t(item.label as Parameters<typeof t>[0])}

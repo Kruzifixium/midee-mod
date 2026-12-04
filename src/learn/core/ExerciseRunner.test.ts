@@ -68,6 +68,7 @@ function makeRunner(
   progress: LearnProgressStore,
   host: HTMLElement = {} as HTMLElement,
   onClose: (reason: 'completed' | 'abandoned') => void = () => {},
+  nowMs?: () => number,
 ): ExerciseRunner {
   return new ExerciseRunner({
     services: makeServices(bus),
@@ -76,6 +77,7 @@ function makeRunner(
     overlay: fakeOverlay,
     host,
     onClose,
+    ...(nowMs ? { nowMs } : {}),
   })
 }
 
@@ -175,6 +177,43 @@ describe('ExerciseRunner', () => {
     expect(result?.xp).toBe(12)
     expect(progress.xp).toBe(12)
     expect(progress.state.exercises['test.play-along']?.completions).toBe(1)
+  })
+
+  it('stamps the session duration onto the committed result', async () => {
+    const bus = new InputBus()
+    const progress = createLearnProgressStore(() => '2026-04-24')
+    let now = 1_000
+    const runner = makeRunner(
+      bus,
+      progress,
+      {} as HTMLElement,
+      () => {},
+      () => now,
+    )
+
+    const descriptor: ExerciseDescriptor = {
+      id: 'test.duration',
+      title: 'Duration',
+      category: 'technique',
+      difficulty: 'beginner',
+      blurb: '',
+      factory: () =>
+        makeExercise(descriptor, {
+          exerciseId: 'test.duration',
+          duration_s: 999,
+          accuracy: 1,
+          xp: 1,
+          weakSpots: [],
+          completed: true,
+        }),
+    }
+
+    await runner.launch(descriptor)
+    now += 2_500
+    const result = runner.close('completed')
+
+    expect(result?.duration_s).toBe(2.5)
+    expect(progress.state.exercises['test.duration']?.totalTime_s).toBe(2.5)
   })
 
   it('forwards InputBus note-ons to the active exercise only', async () => {

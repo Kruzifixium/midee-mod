@@ -1,4 +1,6 @@
 import { createStore, type SetStoreFunction } from 'solid-js/store'
+import type { WeakSpot } from '../../core/Result'
+import type { ChordScaleRunResult } from './mastery'
 import { CHORD_SCALE_KEYS, type ChordScaleKey, getChordScalePlan, getScaleForKey } from './theory'
 
 export type ChordScalePhase = 'idle' | 'playing' | 'done'
@@ -34,6 +36,8 @@ export class ChordScaleEngine {
   private readonly keys: readonly string[]
   private readonly onHit: ((pitch: number) => void) | undefined
   private readonly onMiss: ((pitch: number, expected: number) => void) | undefined
+  private keyRuns: Map<string, ChordScaleRunResult> = new Map()
+  private weakSpotCounts: Map<string, WeakSpot> = new Map()
 
   constructor(opts: ChordScaleEngineOptions = {}) {
     const keys = opts.keys ?? DEFAULT_KEYS
@@ -58,6 +62,17 @@ export class ChordScaleEngine {
   }
 
   start(): void {
+    this.keyRuns = new Map(
+      this.keys.map((key) => [
+        key,
+        {
+          hits: 0,
+          misses: 0,
+          completed: false,
+        },
+      ]),
+    )
+    this.weakSpotCounts = new Map()
     this.write({
       phase: this.keys.length === 0 ? 'done' : 'playing',
       round: 0,
@@ -77,7 +92,19 @@ export class ChordScaleEngine {
     const expected = this.currentSequence[this.state.sequenceIndex]
     if (expected === undefined) return 'ignored'
 
+    const currentKey = this.currentKey?.key
+    if (!currentKey) return 'ignored'
+    const run = this.keyRuns.get(currentKey)
+    if (!run) return 'ignored'
+
     if (pitch !== expected) {
+      run.misses += 1
+      const spotKey = String(pitch) + ':' + String(expected)
+      const spot = this.weakSpotCounts.get(spotKey)
+      this.weakSpotCounts.set(
+        spotKey,
+        spot ? { ...spot, count: spot.count + 1 } : { pitch, expected, count: 1 },
+      )
       this.write({
         misses: this.state.misses + 1,
         lastPitch: pitch,
@@ -88,6 +115,7 @@ export class ChordScaleEngine {
       return 'miss'
     }
 
+    run.hits += 1
     this.write({
       hits: this.state.hits + 1,
       sequenceIndex: this.state.sequenceIndex + 1,
@@ -98,6 +126,7 @@ export class ChordScaleEngine {
     this.onHit?.(pitch)
 
     if (this.state.sequenceIndex >= this.currentSequence.length) {
+      run.completed = true
       const completedRounds = this.state.completedRounds + 1
       if (completedRounds >= this.state.totalRounds) {
         this.write({
@@ -135,6 +164,14 @@ export class ChordScaleEngine {
 
   get currentStep(): number {
     return this.state.sequenceIndex
+  }
+
+  get keyRunsSnapshot(): Record<string, ChordScaleRunResult> {
+    return Object.fromEntries([...this.keyRuns.entries()].map(([key, run]) => [key, { ...run }]))
+  }
+
+  get weakSpots(): WeakSpot[] {
+    return [...this.weakSpotCounts.values()].map((spot) => ({ ...spot }))
   }
 
   get totalHits(): number {

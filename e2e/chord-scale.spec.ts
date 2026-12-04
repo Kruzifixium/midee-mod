@@ -31,6 +31,11 @@ test('Chord Scale Drill is visible, keyboard-only, and starts on C major', async
 
   await page.getByRole('button', { name: 'Back to learn hub' }).click()
   await expect(page.locator('.learn-host--hub')).toBeVisible()
+
+  await page.locator('.ex-card[data-category="technique"]').filter({ hasText: 'Chord Scale' }).click()
+  await expect(page.locator('.cs-card').locator('.cs-target__name')).toHaveText('Chord recall')
+  await expect(page.locator('.cs-card').locator('.cs-target__hidden')).toHaveText('?')
+  await expect(page.locator('.cs-card').locator('button[aria-pressed="true"]')).toHaveText('Hide chord')
 })
 
 test('computer keyboard can play the first C-major scale up and back down', async ({ page }) => {

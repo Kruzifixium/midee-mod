@@ -71,6 +71,20 @@ describe('ChordScaleEngine', () => {
     expect(events.filter((e) => e.kind === 'hit')).toHaveLength(15)
   })
 
+  it('records per-key run results and weak spots', () => {
+    const { engine } = createEngine()
+
+    engine.start()
+    const first = engine.currentSequence[0]!
+
+    engine.noteOn(first + 1)
+    engine.noteOn(first)
+
+    const snapshot = engine.keyRunsSnapshot
+    expect(snapshot.C).toEqual({ hits: 1, misses: 1, completed: false })
+    expect(engine.weakSpots).toEqual([{ pitch: first + 1, expected: first, count: 1 }])
+  })
+
   it('finishes after the final key and exposes final accuracy', () => {
     const { engine } = createEngine()
 
@@ -83,5 +97,6 @@ describe('ChordScaleEngine', () => {
     expect(engine.state.phase).toBe('done')
     expect(engine.state.completedRounds).toBe(12)
     expect(engine.accuracy).toBe(1)
+    expect(Object.values(engine.keyRunsSnapshot).every((run) => run.completed)).toBe(true)
   })
 })

@@ -6,10 +6,24 @@ import { createExerciseHarness } from '../../core/exerciseHarness'
 import { isKeyboardShortcutIgnored } from '../../core/keyboard'
 import type { ExerciseResult } from '../../core/Result'
 import { standardResult } from '../../core/resultHelpers'
-import { ChordScaleEngine } from './engine'
+import { ChordScaleEngine, type ChordScaleHintMode } from './engine'
+import {
+  type ChordScaleMastery,
+  createEmptyMastery,
+  rankChordScaleKeys,
+  updateKeyMastery,
+} from './mastery'
+import { CHORD_SCALE_KEYS } from './theory'
 import { createChordScaleUi } from './ui'
 
 const DIFFICULTY_WEIGHT = 1
+
+function localIsoDay(): string {
+  const now = new Date()
+  const month = String(now.getMonth() + 1).padStart(2, '0')
+  const day = String(now.getDate()).padStart(2, '0')
+  return String(now.getFullYear()) + '-' + month + '-' + day
+}
 
 export const chordScaleDescriptor: ExerciseDescriptor = {
   id: 'chord-scale',
@@ -33,10 +47,17 @@ class ChordScaleExercise implements Exercise {
     engine: ChordScaleEngine
     onCloseExercise: () => void
     onFinished: () => void
+    onHintModeChanged: (mode: ChordScaleHintMode) => void
   }
 
   constructor(private readonly ctx: ExerciseContext) {
+    const today = localIsoDay()
+    const mastery = ctx.storage.get<ChordScaleMastery>('mastery.v1', createEmptyMastery())
+    const keys = rankChordScaleKeys(CHORD_SCALE_KEYS, mastery, today)
+    const hintMode = ctx.storage.get<ChordScaleHintMode>('hint-mode.v1', 'full')
     this.engine = new ChordScaleEngine({
+      keys,
+      hintMode,
       onHit: (pitch) => this.ctx.log.hit(pitch),
       onMiss: (pitch, expected) => this.ctx.log.miss(pitch, expected),
     })
@@ -45,6 +66,7 @@ class ChordScaleExercise implements Exercise {
       engine: this.engine,
       onCloseExercise: () => this.ctx.onClose('abandoned'),
       onFinished: () => this.ctx.onClose('completed'),
+      onHintModeChanged: (mode) => this.ctx.storage.set('hint-mode.v1', mode),
     }
     this.harness = createExerciseHarness({
       hud: this.ui,
@@ -79,11 +101,22 @@ class ChordScaleExercise implements Exercise {
   }
 
   result(): ExerciseResult | null {
+    const attempts = this.engine.state.hits + this.engine.state.misses
+    if (attempts === 0) return null
+
+    const today = localIsoDay()
+    let mastery = this.ctx.storage.get<ChordScaleMastery>('mastery.v1', createEmptyMastery())
+    for (const [key, run] of Object.entries(this.engine.keyRunsSnapshot)) {
+      mastery = updateKeyMastery(mastery, key, run, today)
+    }
+    this.ctx.storage.set('mastery.v1', mastery)
+
     return standardResult({
       exerciseId: this.descriptor.id,
       hits: this.engine.state.hits,
       misses: this.engine.state.misses,
       difficultyWeight: DIFFICULTY_WEIGHT,
+      weakSpots: this.engine.weakSpots,
       completed: this.engine.state.phase === 'done',
     })
   }

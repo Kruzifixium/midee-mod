@@ -128,7 +128,8 @@ export class ExerciseRunner {
     let result: ExerciseResult | null = null
     try {
       session.end()
-      result = ex.result()
+      const rawResult = ex.result()
+      result = rawResult ? { ...rawResult, duration_s: session.duration_s } : null
     } finally {
       try {
         ex.unmount()
