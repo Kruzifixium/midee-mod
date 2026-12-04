@@ -289,6 +289,38 @@ const zhCN: Messages = {
   'learn.sr.end.practiceWeak': '练习薄弱音',
   'learn.sr.end.backToHub': '返回学习中心',
 
+  'learn.exercise.chordScale.title': 'Chord Scale',
+  'learn.exercise.chordScale.blurb':
+    'Play each major scale up and down while the chord stays visible. No falling notes.',
+
+  // Chord-scale drill UI.
+  'learn.chordScale.kicker': 'Technique · Chord memory',
+  'learn.chordScale.title': 'Chord Scale Drill',
+  'learn.chordScale.backAria': 'Back to learn hub',
+  'learn.chordScale.backTip': 'Back to hub (Esc)',
+  'learn.chordScale.direction': 'Scale up · down',
+  'learn.chordScale.progress': 'Key {n} of {total}',
+  'learn.chordScale.chordTones': 'Chord tones',
+  'learn.chordScale.hintFull': 'Show tones',
+  'learn.chordScale.hintName': 'Name only',
+  'learn.chordScale.hintRoot': 'Root only',
+  'learn.chordScale.hintHidden': 'Hide chord',
+  'learn.chordScale.hideHint': 'Hide hint',
+  'learn.chordScale.showHint': 'Show hint',
+  'learn.chordScale.instructions':
+    'Play the scale steadily up and back down. The chord above is your memory anchor.',
+  'learn.chordScale.ready': 'Start on the root.',
+  'learn.chordScale.hit': 'Good',
+  'learn.chordScale.miss': 'Expected {note}',
+  'learn.chordScale.complete': 'Major triads complete',
+  'learn.chordScale.completeMsg':
+    'You just walked all 12 major-key chord shapes in one continuous drill.',
+  'learn.chordScale.accuracy': 'Accuracy',
+  'learn.chordScale.hits': 'Hits',
+  'learn.chordScale.errors': 'Errors',
+  'learn.chordScale.keyboardOnly': 'No falling notes · MIDI / keyboard input only',
+  'learn.chordScale.shortcutHint': 'Esc back',
+
   'learn.intervals.kicker': '听音训练',
   'learn.intervals.title': '音程',
   'learn.intervals.backTip': '返回学习中心（Esc）',

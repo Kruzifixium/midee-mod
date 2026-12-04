@@ -1,4 +1,5 @@
 import type { ExerciseDescriptor } from '../core/Exercise'
+import { chordScaleDescriptor } from '../exercises/chord-scale'
 import { intervalsDescriptor } from '../exercises/intervals'
 import { playAlongDescriptor } from '../exercises/play-along'
 import { sightReadingDescriptor } from '../exercises/sight-reading'
@@ -12,6 +13,7 @@ import { sightReadingDescriptor } from '../exercises/sight-reading'
 // over this array and lets exercises live in self-contained folders.
 export const CATALOG: ExerciseDescriptor[] = [
   playAlongDescriptor,
+  chordScaleDescriptor,
   intervalsDescriptor,
   sightReadingDescriptor,
 ]
