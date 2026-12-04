@@ -4,6 +4,7 @@ import { t } from '../../../i18n'
 import { icons } from '../../../ui/icons'
 import { createMountHandle } from '../../ui/mountComponent'
 import type { ChordScaleEngine, ChordScaleHintMode } from './engine'
+import { getSpelledScaleNote } from './theory'
 
 export interface ChordScaleUiOptions {
   engine: ChordScaleEngine
@@ -157,9 +158,11 @@ function ChordScaleCard(props: ChordScaleUiOptions) {
           >
             {engine.state.lastCorrect === true
               ? t('learn.chordScale.hit')
-              : engine.state.lastCorrect === false && engine.state.lastExpected !== null
+              : engine.state.lastCorrect === false &&
+                  engine.state.lastExpected !== null &&
+                  keyInfo()
                 ? t('learn.chordScale.miss', {
-                    note: noteName(engine.state.lastExpected),
+                    note: getSpelledScaleNote(keyInfo()!, engine.state.lastExpected),
                   })
                 : t('learn.chordScale.ready')}
           </div>
@@ -203,11 +206,6 @@ function ChordScaleCard(props: ChordScaleUiOptions) {
       </footer>
     </div>
   )
-}
-
-function noteName(pitch: number): string {
-  const names = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
-  return names[pitch % 12] ?? '?'
 }
 
 export function createChordScaleUi() {

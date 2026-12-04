@@ -106,3 +106,15 @@ export function getChordScalePlan(key: string): ChordScalePlan {
     sequence: [...up, ...up.slice(0, -1).reverse()],
   }
 }
+
+export function getSpelledScaleNote(key: ChordScaleKey, pitch: number): string {
+  const sequence = getChordScalePlan(key.key).sequence
+  const sequenceIndex = sequence.indexOf(pitch)
+  if (sequenceIndex < 0) {
+    const chromatic = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B']
+    return chromatic[pitch % 12] ?? '?'
+  }
+
+  const scaleIndex = sequenceIndex <= 7 ? sequenceIndex : 14 - sequenceIndex
+  return key.scale[scaleIndex] ?? '?'
+}

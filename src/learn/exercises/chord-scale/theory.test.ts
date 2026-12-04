@@ -3,6 +3,7 @@ import {
   CHORD_SCALE_KEYS,
   getChordScalePlan,
   getScaleForKey,
+  getSpelledScaleNote,
   MAJOR_SCALE_INTERVALS,
 } from './theory'
 
@@ -41,6 +42,12 @@ describe('chord-scale theory', () => {
     expect(getChordScalePlan('C').sequence).toEqual([
       60, 62, 64, 65, 67, 69, 71, 72, 71, 69, 67, 65, 64, 62, 60,
     ])
+  })
+
+  it('preserves the key-specific spelling for expected scale pitches', () => {
+    const fSharp = getScaleForKey('F#')
+    expect(getSpelledScaleNote(fSharp, 77)).toBe('E#')
+    expect(getSpelledScaleNote(fSharp, 78)).toBe('F#')
   })
 
   it('supports every registered key', () => {
