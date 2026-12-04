@@ -1,4 +1,5 @@
 import type { ExerciseDescriptor } from '../core/Exercise'
+import { chordDrillDescriptor } from '../exercises/chord-drill'
 import { chordScaleDescriptor } from '../exercises/chord-scale'
 import { intervalsDescriptor } from '../exercises/intervals'
 import { playAlongDescriptor } from '../exercises/play-along'
@@ -14,6 +15,7 @@ import { sightReadingDescriptor } from '../exercises/sight-reading'
 export const CATALOG: ExerciseDescriptor[] = [
   playAlongDescriptor,
   chordScaleDescriptor,
+  chordDrillDescriptor,
   intervalsDescriptor,
   sightReadingDescriptor,
 ]

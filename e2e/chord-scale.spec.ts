@@ -56,3 +56,32 @@ test('computer keyboard can play the first C-major scale up and back down', asyn
   await expect(drill.locator('.cs-card__progress-meta')).toContainText('Key 2 of 12')
   await expect(drill.locator('.cs-feedback__meter')).toContainText('0/15')
 })
+
+
+test('Chord Drill falls three notes together and Wait advances chord by chord', async ({ page }) => {
+  await page.goto('/?lang=en')
+  await page.locator('#home-learn').click()
+
+  const card = page.locator('.ex-card[data-category="technique"]').filter({
+    hasText: 'Chord Drill',
+  })
+  await expect(card).toBeVisible()
+  await card.click()
+
+  const drill = page.locator('.cd-card')
+  await expect(drill).toBeVisible()
+  await expect(drill.locator('.cd-target__name')).toHaveText('C Major')
+  await expect(drill).toContainText('Falling chords')
+  await expect(drill).toContainText('Wait · ON')
+
+  await expect
+    .poll(async () => drill.locator('.cd-target').getAttribute('data-waiting'))
+    .toBe('true')
+
+  await page.keyboard.press('z')
+  await page.keyboard.press('c')
+  await page.keyboard.press('b')
+
+  await expect(drill.locator('.cd-target__name')).toHaveText('F Major')
+  await expect(drill.locator('.cd-card__progress-meta')).toContainText('Key 2 of 12')
+})

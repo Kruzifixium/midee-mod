@@ -331,6 +331,27 @@ const ja: Messages = {
   'learn.chordScale.keyboardOnly': 'No falling notes · MIDI / keyboard input only',
   'learn.chordScale.shortcutHint': 'Esc back',
 
+  // Chord drill UI.
+  'learn.exercise.chordDrill.title': 'Chord Drill',
+  'learn.exercise.chordDrill.blurb':
+    'Play each major chord as falling-note stacks. Wait pauses until the whole chord is correct.',
+  'learn.chordDrill.kicker': 'Technique · Chord memory',
+  'learn.chordDrill.title': 'Chord Drill',
+  'learn.chordDrill.waitOn': 'Wait · ON',
+  'learn.chordDrill.currentChord': 'Current chord',
+  'learn.chordDrill.playChord': 'Play all three notes together.',
+  'learn.chordDrill.nextChord': 'Good · next chord',
+  'learn.chordDrill.fallingChords': 'Falling chords',
+  'learn.chordDrill.fallingHint':
+    'The notes fall toward the keyboard. Wait pauses here until the chord is complete.',
+  'learn.chordDrill.waiting': '{done}/{total} notes',
+  'learn.chordDrill.ready': 'Get ready for the next chord.',
+  'learn.chordDrill.tryAgain': 'One or more notes are still missing.',
+  'learn.chordDrill.complete': 'Major chords complete',
+  'learn.chordDrill.completeMsg':
+    'You just played all 12 major triads with a real chord-by-chord wait.',
+  'learn.chordDrill.keyboardOnly': 'Falling chords · hard Wait · MIDI / keyboard input only',
+
   'learn.intervals.kicker': '聴音',
   'learn.intervals.title': '音程',
   'learn.intervals.backTip': 'ハブに戻る（Esc）',
