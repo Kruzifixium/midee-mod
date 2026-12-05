@@ -73,10 +73,12 @@ test('Chord Drill falls three notes together and Wait advances chord by chord', 
   await expect(drill.locator('.cd-target__name')).toHaveText('C Major')
   await expect(drill).toContainText('Falling chords')
   await expect(drill).toContainText('Wait · ON')
+  await expect(drill.locator('.cd-target__instruction')).toHaveText('Get ready for the chord.')
 
   await expect
     .poll(async () => drill.locator('.cd-target').getAttribute('data-waiting'))
     .toBe('true')
+  await expect(drill.locator('.cd-target__instruction')).toHaveText('Play all three notes together.')
 
   await page.keyboard.press('z')
   await page.keyboard.press('c')

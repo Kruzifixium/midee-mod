@@ -52,6 +52,7 @@ function ChordDrillCard(props: ChordDrillUiOptions) {
   const step = () => plan[stepIndex()] ?? plan[0]!
   const progressPct = () => ((stepIndex() + 1) / plan.length) * 100
   const acceptedCount = () => practiceStatus().accepted.size
+  const preparing = () => clockTime() < step().time - 0.18
 
   return (
     <div class="cd-card">
@@ -95,7 +96,9 @@ function ChordDrillCard(props: ChordDrillUiOptions) {
           <div class="cd-target__instruction">
             {practiceStatus().waiting
               ? t('learn.chordDrill.playChord')
-              : t('learn.chordDrill.nextChord')}
+              : preparing()
+                ? t('learn.chordDrill.getReady')
+                : t('learn.chordDrill.nextChord')}
           </div>
         </section>
 
@@ -117,10 +120,8 @@ function ChordDrillCard(props: ChordDrillUiOptions) {
             class="cd-feedback__status"
             classList={{
               'cd-feedback__status--ok':
-                !practiceStatus().waiting &&
-                engine.state.streak > 0 &&
-                engine.state.currentTime > 0,
-              'cd-feedback__status--miss': engine.state.errors > 0 && practiceStatus().waiting,
+                !practiceStatus().waiting && !preparing() && engine.state.streak > 0,
+              'cd-feedback__status--miss': practiceStatus().waiting && engine.state.errors > 0,
             }}
           >
             {practiceStatus().waiting
@@ -128,13 +129,21 @@ function ChordDrillCard(props: ChordDrillUiOptions) {
                   done: acceptedCount(),
                   total: step().pitches.length,
                 })
-              : engine.state.errors > 0 && engine.state.streak === 0
-                ? t('learn.chordDrill.tryAgain')
-                : t('learn.chordDrill.ready')}
+              : preparing()
+                ? t('learn.chordDrill.ready')
+                : t('learn.chordDrill.nextChord')}
           </div>
           <div class="cd-feedback__stats">
             <span>
-              <strong>{acceptedCount()}</strong>/{step().pitches.length}
+              {practiceStatus().waiting ? (
+                <>
+                  <strong>{acceptedCount()}</strong>/{step().pitches.length}
+                </>
+              ) : (
+                <>
+                  <strong>{step().pitches.length}</strong> {t('learn.chordDrill.notes')}
+                </>
+              )}
             </span>
             <span>
               <strong>{engine.state.errors}</strong> {t('learn.chordScale.errors')}

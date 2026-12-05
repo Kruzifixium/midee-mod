@@ -351,6 +351,8 @@ const ja: Messages = {
   'learn.chordDrill.completeMsg':
     'You just played all 12 major triads with a real chord-by-chord wait.',
   'learn.chordDrill.keyboardOnly': 'Falling chords · hard Wait · MIDI / keyboard input only',
+  'learn.chordDrill.getReady': 'コードに備えよう。',
+  'learn.chordDrill.notes': '音',
 
   'learn.intervals.kicker': '聴音',
   'learn.intervals.title': '音程',

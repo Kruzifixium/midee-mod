@@ -347,6 +347,8 @@ export const en = {
   'learn.chordDrill.completeMsg':
     'You just played all 12 major triads with a real chord-by-chord wait.',
   'learn.chordDrill.keyboardOnly': 'Falling chords · hard Wait · MIDI / keyboard input only',
+  'learn.chordDrill.getReady': 'Get ready for the chord.',
+  'learn.chordDrill.notes': 'notes',
 
   // Sight-reading HUD.
   'learn.sr.pause': 'Pause',

@@ -330,6 +330,8 @@ const fr: Messages = {
   'learn.chordDrill.completeMsg':
     'You just played all 12 major triads with a real chord-by-chord wait.',
   'learn.chordDrill.keyboardOnly': 'Falling chords · hard Wait · MIDI / keyboard input only',
+  'learn.chordDrill.getReady': 'Prépare-toi pour l’accord.',
+  'learn.chordDrill.notes': 'notes',
 
   // Sight-reading HUD.
   'learn.sr.pause': 'Pause',

@@ -341,6 +341,8 @@ const zhCN: Messages = {
   'learn.chordDrill.completeMsg':
     'You just played all 12 major triads with a real chord-by-chord wait.',
   'learn.chordDrill.keyboardOnly': 'Falling chords · hard Wait · MIDI / keyboard input only',
+  'learn.chordDrill.getReady': '准备好弹奏和弦。',
+  'learn.chordDrill.notes': '个音',
 
   'learn.intervals.kicker': '听音训练',
   'learn.intervals.title': '音程',
