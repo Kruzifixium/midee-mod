@@ -41,7 +41,14 @@ function ChordDrillCard(props: ChordDrillUiOptions) {
     onCleanup(() => window.clearTimeout(timer))
   })
 
-  const stepIndex = () => currentChordIndex(clockTime())
+  const stepIndex = () => {
+    const waitingStep = practiceStatus().step
+    if (waitingStep) {
+      const index = plan.findIndex((candidate) => candidate.time === waitingStep.time)
+      if (index >= 0) return index
+    }
+    return currentChordIndex(clockTime())
+  }
   const step = () => plan[stepIndex()] ?? plan[0]!
   const progressPct = () => ((stepIndex() + 1) / plan.length) * 100
   const acceptedCount = () => practiceStatus().accepted.size

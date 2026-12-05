@@ -38,6 +38,7 @@ class ChordDrillExercise implements Exercise {
     onFinished: () => void
   }
   private prevLookAhead: number | null = null
+  private previousPitchRange: { min: number; max: number } | null = null
   private practiceUnsub: (() => void) | null = null
 
   constructor(private readonly ctx: ExerciseContext) {
@@ -65,6 +66,8 @@ class ChordDrillExercise implements Exercise {
   mount(host: HTMLElement): void {
     this.ctx.services.renderer.clearMidi()
     this.ctx.services.renderer.loadMidi(this.midi)
+    this.previousPitchRange = this.ctx.services.renderer.pitchRange
+    this.ctx.services.renderer.setPitchRange(48, 84)
     this.ctx.services.renderer.setPracticeTrackFocus(null)
     this.ctx.services.renderer.setPracticeHints(null, null)
     this.ctx.services.synth.load(this.midi).catch((err) => {
@@ -106,6 +109,13 @@ class ChordDrillExercise implements Exercise {
     this.practiceUnsub = null
     this.ctx.services.renderer.setPracticeHints(null, null)
     this.ctx.services.renderer.setPracticeTrackFocus(null)
+    if (this.previousPitchRange) {
+      this.ctx.services.renderer.setPitchRange(
+        this.previousPitchRange.min,
+        this.previousPitchRange.max,
+      )
+      this.previousPitchRange = null
+    }
     this.engine.detach()
 
     if (this.prevLookAhead !== null) {
